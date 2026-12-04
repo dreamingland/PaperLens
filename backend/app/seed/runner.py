@@ -9,6 +9,7 @@ from typing import Any
 
 from app.config import SAMPLE_SURVEY_PATH, SIGMOD_DIR, SURVEY_PATH
 from app.db import db_session, init_db
+from app.services.ccf import refresh_venue_classification
 
 from .common import upsert_paper, upsert_venue
 from .sigmod import seed_sigmod
@@ -74,6 +75,9 @@ def run_seed(
 
         if not skip_sigmod:
             sigmod_report = seed_sigmod(conn, sigmod_dir or SIGMOD_DIR)
+
+    with db_session() as conn:
+        refresh_venue_classification(conn)
 
     with db_session() as conn:
         counts = _counts(conn)

@@ -5,6 +5,7 @@ import sqlite3
 from fastapi import APIRouter, Depends
 
 from app.db import get_db
+from app.services.ccf import field_meta
 
 router = APIRouter(prefix="/venues", tags=["venues"])
 
@@ -14,6 +15,7 @@ def list_venues(conn: sqlite3.Connection = Depends(get_db)) -> list[dict]:
     rows = conn.execute(
         """
         SELECT v.id, v.name, v.year, v.display_order, v.color,
+               v.field, v.ccf_rank,
                COUNT(p.id) AS total,
                SUM(CASE WHEN p.relevance = 'core' THEN 1 ELSE 0 END) AS core,
                SUM(CASE WHEN p.relevance = 'boundary' THEN 1 ELSE 0 END) AS boundary,
@@ -34,6 +36,11 @@ def list_venues(conn: sqlite3.Connection = Depends(get_db)) -> list[dict]:
     for row in rows:
         item = dict(row)
         item["display_name"] = f"{item['name']} {item['year']}"
+        meta = field_meta(item.get("field"))
+        item["field"] = meta.slug
+        item["field_label"] = meta.label
+        item["field_full"] = meta.name
+        item["field_order"] = meta.order
         for key in ("core", "boundary", "demo", "recommended", "local_pdf", "guides", "notes"):
             item[key] = item[key] or 0
         result.append(item)

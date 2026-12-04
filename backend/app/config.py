@@ -28,6 +28,7 @@ BACKUPS_DIR = DATA_DIR / "backups"
 
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 SEED_SIGMOD_PATH = BACKEND_DIR / "seed" / "sigmod2026.json"
+CCF_CATALOG_PATH = BACKEND_DIR / "seed" / "ccf2026.json"
 
 SURVEY_PATH = Path(
     os.environ.get(

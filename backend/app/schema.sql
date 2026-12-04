@@ -6,6 +6,8 @@ CREATE TABLE IF NOT EXISTS venues (
     year INTEGER NOT NULL,
     display_order INTEGER NOT NULL DEFAULT 0,
     color TEXT,
+    field TEXT NOT NULL DEFAULT 'other',
+    ccf_rank TEXT,
     UNIQUE(name, year)
 );
 

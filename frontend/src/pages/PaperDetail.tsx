@@ -411,8 +411,15 @@ export function PaperDetail() {
                     items={[
                       {
                         key: "venue",
-                        label: "会议",
+                        label: "会议/期刊",
                         children: paper.venue.display_name,
+                      },
+                      {
+                        key: "field",
+                        label: "领域 / CCF",
+                        children: paper.venue.ccf_rank
+                          ? `${paper.venue.field_label} · CCF ${paper.venue.ccf_rank} 类`
+                          : paper.venue.field_label,
                       },
                       {
                         key: "track",

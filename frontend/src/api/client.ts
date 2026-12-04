@@ -70,6 +70,10 @@ export function errorMessage(error: unknown): string {
 
 export interface PaperQuery {
   venue_id?: string;
+  field?: string;
+  ccf_rank?: string;
+  year_from?: number;
+  year_to?: number;
   relevance?: string;
   q?: string;
   pdf?: string;

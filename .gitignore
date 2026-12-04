@@ -17,6 +17,9 @@ frontend/node_modules/
 frontend/dist/
 frontend/.vite/
 
+# Local reference documents (CCF catalog source PDF, not redistributed)
+/第七版中国计算机学会推荐国际学术会议和期刊目录*.pdf
+
 # Local AI tooling
 .claude/
 

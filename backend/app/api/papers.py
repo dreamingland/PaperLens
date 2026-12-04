@@ -11,6 +11,7 @@ from fastapi.responses import FileResponse
 
 from app.db import get_db
 from app.schemas import PaperPatch
+from app.services.ccf import field_meta
 from app.services.notes_service import search_note_paper_ids
 from app.services.pdf import (
     InvalidPdfError,
@@ -26,6 +27,7 @@ router = APIRouter(prefix="/papers", tags=["papers"])
 
 BASE_SELECT = """
 SELECT p.*, v.name AS venue_name, v.year AS venue_year, v.color AS venue_color,
+       v.field AS venue_field, v.ccf_rank AS venue_ccf_rank,
        EXISTS(SELECT 1 FROM guides g WHERE g.paper_id = p.id
               AND g.status = 'ready' AND g.is_current = 1) AS has_guide,
        EXISTS(SELECT 1 FROM notes n WHERE n.paper_id = p.id
@@ -56,6 +58,8 @@ def _serialize(row: sqlite3.Row, note_match: bool = False) -> dict[str, Any]:
         else None
     )
     has_pdf = item.get("pdf_status") == "local" and bool(item.get("pdf_path"))
+    venue_field = item.get("venue_field") or "other"
+    venue_meta = field_meta(venue_field)
     return {
         "id": item["id"],
         "title": item["title"],
@@ -67,6 +71,9 @@ def _serialize(row: sqlite3.Row, note_match: bool = False) -> dict[str, Any]:
             "year": item["venue_year"],
             "color": item.get("venue_color"),
             "display_name": f"{item['venue_name']} {item['venue_year']}",
+            "field": venue_meta.slug,
+            "field_label": venue_meta.label,
+            "ccf_rank": item.get("venue_ccf_rank"),
         },
         "relevance": item["relevance"],
         "track": item.get("track"),
@@ -101,6 +108,10 @@ def _serialize(row: sqlite3.Row, note_match: bool = False) -> dict[str, Any]:
 def _filters(
     *,
     venue_id: str | None,
+    field: str | None = None,
+    ccf_rank: str | None = None,
+    year_from: int | None = None,
+    year_to: int | None = None,
     relevance: str | None,
     q: str | None,
     pdf: str | None,
@@ -113,6 +124,33 @@ def _filters(
     if venue_id:
         where.append("p.venue_id = ?")
         params.append(venue_id)
+    if field:
+        where.append("v.field = ?")
+        params.append(field)
+    if ccf_rank:
+        ranks: list[str] = []
+        include_other = False
+        for value in ccf_rank.split(","):
+            token = value.strip().upper()
+            if token in {"A", "B", "C"}:
+                ranks.append(token)
+            elif token in {"OTHER", "其他"}:
+                include_other = True
+        clauses: list[str] = []
+        if ranks:
+            placeholders = ",".join("?" for _ in ranks)
+            clauses.append(f"v.ccf_rank IN ({placeholders})")
+            params.extend(ranks)
+        if include_other:
+            clauses.append("v.ccf_rank IS NULL")
+        if clauses:
+            where.append("(" + " OR ".join(clauses) + ")")
+    if year_from is not None:
+        where.append("v.year >= ?")
+        params.append(year_from)
+    if year_to is not None:
+        where.append("v.year <= ?")
+        params.append(year_to)
     if relevance:
         values = [value for value in relevance.split(",") if value]
         if values:
@@ -152,6 +190,10 @@ def _filters(
 def list_papers(
     conn: sqlite3.Connection = Depends(get_db),
     venue_id: str | None = None,
+    field: str | None = None,
+    ccf_rank: str | None = None,
+    year_from: int | None = Query(None, ge=1900, le=2100),
+    year_to: int | None = Query(None, ge=1900, le=2100),
     relevance: str | None = None,
     q: str | None = None,
     pdf: str | None = None,
@@ -162,8 +204,14 @@ def list_papers(
     page: int = Query(1, ge=1),
     page_size: int = Query(100, ge=1, le=500),
 ) -> dict[str, Any]:
+    if year_from is not None and year_to is not None and year_from > year_to:
+        raise HTTPException(status_code=400, detail="year_from 不能大于 year_to")
     where, params = _filters(
         venue_id=venue_id,
+        field=field,
+        ccf_rank=ccf_rank,
+        year_from=year_from,
+        year_to=year_to,
         relevance=relevance,
         q=q,
         pdf=pdf,

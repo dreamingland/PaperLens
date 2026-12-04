@@ -68,3 +68,4 @@ PaperLens 仅在用户显式操作时调用以下服务。它们不随本项目�
 - `backend/seed/sample_survey.md` 仅包含少量公开论文的标题、作者、链接与简短转述，用于演示导入格式；`backend/seed/sigmod2026.json` 为人工整理的会议论文元数据。
 - 导入的文献元数据、用户笔记与生成内容保存在用户本机；本项目不收集、不上传这些数据。
 - 开放获取助手与文献发现遵循「只查询公开/开放接口、不绕过付费墙、不驱动无头浏览器、不后台批量抓取」的边界；详见 [docs/DATA_AND_PRIVACY.md](docs/DATA_AND_PRIVACY.md)。
+- `backend/seed/ccf2026.json` 依据中国计算机学会（CCF）发布的《中国计算机学会推荐国际学术会议和期刊目录（2026年，第七版）》整理，仅摘录会议/期刊的简称、全称、领域与分级等事实信息，用于本地浏览与排序；目录版权归 CCF 所有，完整内容以 [CCF 官方发布](https://www.ccf.org.cn/Academic_Evaluation/By_category/) 为准，本项目不将其用于学术评价。生成脚本见 `scripts/build_ccf_catalog.py`；生成所需的目录 PDF 不随仓库分发。

@@ -45,6 +45,15 @@ export function PaperCard({ paper }: Props) {
           <span className={`relevance-pill ${relevanceClass[paper.relevance]}`}>
             {relevanceLabel[paper.relevance]}
           </span>
+          {paper.venue.ccf_rank && (
+            <Tooltip
+              title={`${paper.venue.field_label} · CCF ${paper.venue.ccf_rank} 类`}
+            >
+              <span className={`ccf-pill ccf-${paper.venue.ccf_rank}`}>
+                CCF-{paper.venue.ccf_rank}
+              </span>
+            </Tooltip>
+          )}
           {paper.is_recommended && (
             <span className="recommend-mark">
               <StarFilled /> 推荐

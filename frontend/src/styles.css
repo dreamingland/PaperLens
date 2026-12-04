@@ -481,6 +481,32 @@ a {
   background: #eef1f6;
 }
 
+.ccf-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 21px;
+  padding: 0 7px;
+  border-radius: 5px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.ccf-A {
+  color: #0d665f;
+  background: #dcefea;
+}
+
+.ccf-B {
+  color: #8a6424;
+  background: #f6f0e3;
+}
+
+.ccf-C {
+  color: #506078;
+  background: #eef1f6;
+}
+
 .recommend-mark {
   display: inline-flex;
   align-items: center;

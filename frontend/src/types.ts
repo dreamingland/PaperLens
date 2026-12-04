@@ -1,6 +1,7 @@
 export type Relevance = "core" | "boundary" | "demo";
 export type ReadingStatus = "unread" | "reading" | "done";
 export type PdfStatus = "local" | "external" | "none";
+export type CcfRank = "A" | "B" | "C";
 
 export interface Venue {
   id: string;
@@ -9,6 +10,11 @@ export interface Venue {
   display_name: string;
   display_order: number;
   color: string | null;
+  field: string;
+  field_label: string;
+  field_full: string;
+  field_order: number;
+  ccf_rank: CcfRank | null;
   total: number;
   core: number;
   boundary: number;
@@ -25,6 +31,9 @@ export interface VenueInfo {
   year: number;
   color: string | null;
   display_name: string;
+  field: string;
+  field_label: string;
+  ccf_rank: CcfRank | null;
 }
 
 export interface PaperLink {

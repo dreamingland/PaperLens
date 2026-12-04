@@ -47,13 +47,13 @@ flowchart LR
 | 层 | 路径 | 职责 |
 | --- | --- | --- |
 | API | `backend/app/api/` | venues、papers、pdf_import、pdf_fetch、discovery、guides、chat、notes、jobs、assets |
-| 服务 | `backend/app/services/` | `pdf`（标题/挂载/候选）、`pdf_fetch`（OA 获取）、`paper_content`（分页解析/缓存/参考文献段）、`figures`（图表裁剪）、`guide_service`、`chat_service`、`notes_service`、`discovery_service`、`citations`（参考文献模式）、`openalex`（OpenAlex 共用工具）、`jobs`、`llm_log` |
+| 服务 | `backend/app/services/` | `pdf`（标题/挂载/候选）、`pdf_fetch`（OA 获取）、`paper_content`（分页解析/缓存/参考文献段）、`figures`（图表裁剪）、`guide_service`、`chat_service`、`notes_service`、`discovery_service`、`citations`（参考文献模式）、`openalex`（OpenAlex 共用工具）、`ccf`（CCF 领域/分级分类）、`jobs`、`llm_log` |
 | LLM | `backend/app/llm/client.py` | 配置加载、文本/视觉路由、流式、JSON 输出、重试与账本 |
 | 数据 | `backend/app/db.py`、`schema.sql` | 连接管理、建表、迁移辅助 |
 | Seed | `backend/app/seed/` | 调研 Markdown 解析、SIGMOD 元数据导入、venue 定义 |
 | 前端 | `frontend/src/` | `pages/`、`components/`、`api/client.ts`、`types.ts`、样式文件 |
 
-数据库使用**原生 `sqlite3` + 手写 SQL**，不引入 ORM。所有表在 `schema.sql` 中定义，启动时 `init_db()` 幂等建表。
+数据库使用**原生 `sqlite3` + 手写 SQL**，不引入 ORM。所有表在 `schema.sql` 中定义，启动时 `init_db()` 幂等建表，并对旧库执行轻量迁移（如 `venues.field/ccf_rank`）。
 
 ## 4. 数据模型
 
@@ -61,7 +61,7 @@ flowchart LR
 
 | 表 | 说明 |
 | --- | --- |
-| `venues` | 会议（名称、年份、展示顺序、颜色），`(name, year)` 唯一 |
+| `venues` | 会议/期刊（名称、年份、展示顺序、颜色、CCF `field`/`ccf_rank`），`(name, year)` 唯一 |
 | `papers` | 文献主表：标题、作者、摘要、相关度、阅读状态、优先级、标签、PDF 元数据、`provenance_json`、`needs_review` |
 | `guides` | 导读版本：Markdown、模型、输入哈希、token、版本号、`is_current` |
 | `figures` | 图表：页码、bbox、图片路径、caption、类型、描述、重要性、`selected` |
@@ -78,6 +78,7 @@ flowchart LR
 ### 4.2 关键字段与约束
 
 - `papers.source_key` 唯一，用于 seed 幂等：`survey:<venue_id>:<title_norm>`、`sigmod2026:<filename>`、`discovery:<title_norm>`；
+- `venues.field`/`venues.ccf_rank` 依据 `backend/seed/ccf2026.json`（CCF 2026 目录的领域/分级事实数据）分类；启动时自动迁移旧库并回填，新 venue 在 seed/discovery 创建时即时分类，无法确定的一律 `other`/`NULL`；
 - `papers.provenance_json` 记录来源。seed 更新时保留 `pdf_fetch` 与 `discovery` 键；手工上传 PDF 会清理旧的自动来源；
 - `papers.needs_review=1` 表示缺作者/链接等元信息（历史边界条目与标题-only 候选）；
 - `guides.is_current` 标记当前导读版本，历史版本保留；

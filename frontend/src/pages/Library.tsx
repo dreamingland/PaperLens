@@ -38,16 +38,26 @@ export function Library() {
   const [allPapers, setAllPapers] = useState<Paper[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [venueId, setVenueId] = useState<string | undefined>();
+  const [field, setField] = useState<string>("");
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebounced(query);
-  const [relevance, setRelevance] = useState<string>("");
+  const [yearWindow, setYearWindow] = useState<"" | "1" | "3">("");
+  const [ccfRank, setCcfRank] = useState<"" | "A" | "B" | "C" | "other">("");
   const [pdfFilter, setPdfFilter] = useState<string>("");
   const [sort, setSort] = useState("venue");
   const [recommendedOnly, setRecommendedOnly] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [discoveryOpen, setDiscoveryOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const currentYear = new Date().getFullYear();
+  const yearFrom =
+    yearWindow === "1"
+      ? currentYear
+      : yearWindow === "3"
+        ? currentYear - 2
+        : undefined;
+  const yearTo = yearWindow ? currentYear : undefined;
 
   const stats = useMemo(() => {
     return venues.reduce(
@@ -60,6 +70,33 @@ export function Library() {
       { total: 0, core: 0, localPdf: 0, recommended: 0 },
     );
   }, [venues]);
+
+  const fieldGroups = useMemo(() => {
+    const groups = new Map<
+      string,
+      { field: string; label: string; full: string; order: number; total: number }
+    >();
+    for (const venue of venues) {
+      const key = venue.field || "other";
+      const existing = groups.get(key);
+      if (existing) {
+        existing.total += venue.total;
+        continue;
+      }
+      groups.set(key, {
+        field: key,
+        label: venue.field_label || key,
+        full: venue.field_full || venue.field_label || key,
+        order: venue.field_order ?? 999,
+        total: venue.total,
+      });
+    }
+    return [...groups.values()]
+      .filter((group) => group.total > 0)
+      .sort((left, right) => left.order - right.order);
+  }, [venues]);
+
+  const activeField = fieldGroups.find((group) => group.field === field);
 
   useEffect(() => {
     let alive = true;
@@ -83,8 +120,10 @@ export function Library() {
     setError(null);
     api
       .papers({
-        venue_id: venueId,
-        relevance: relevance || undefined,
+        field: field || undefined,
+        ccf_rank: ccfRank || undefined,
+        year_from: yearFrom,
+        year_to: yearTo,
         q: debouncedQuery || undefined,
         pdf: pdfFilter || undefined,
         recommended: recommendedOnly ? true : undefined,
@@ -105,8 +144,9 @@ export function Library() {
       alive = false;
     };
   }, [
-    venueId,
-    relevance,
+    field,
+    ccfRank,
+    yearWindow,
     pdfFilter,
     recommendedOnly,
     sort,
@@ -114,10 +154,10 @@ export function Library() {
     refreshKey,
   ]);
 
-  const activeVenue = venues.find((venue) => venue.id === venueId);
   const hasFilters =
-    Boolean(venueId) ||
-    Boolean(relevance) ||
+    Boolean(field) ||
+    Boolean(ccfRank) ||
+    Boolean(yearWindow) ||
     Boolean(pdfFilter) ||
     Boolean(debouncedQuery) ||
     recommendedOnly;
@@ -138,31 +178,26 @@ export function Library() {
         </Link>
 
         <div className="side-section">
-          <div className="side-label">COLLECTIONS</div>
+          <div className="side-label">FIELDS</div>
           <button
             type="button"
-            className={`side-item ${!venueId ? "is-active" : ""}`}
-            onClick={() => setVenueId(undefined)}
+            className={`side-item ${!field ? "is-active" : ""}`}
+            onClick={() => setField("")}
           >
             <span className="side-item-name">全部文献</span>
             <span className="side-count">{stats.total}</span>
           </button>
-          {venues.map((venue) => (
-            <button
-              key={venue.id}
-              type="button"
-              className={`side-item ${venueId === venue.id ? "is-active" : ""}`}
-              onClick={() => setVenueId(venue.id)}
-            >
-              <span
-                className="venue-dot"
-                style={{ background: venue.color || "#0f766e" }}
-              />
-              <span className="side-item-name">
-                {venue.name} <span className="side-year">{venue.year}</span>
-              </span>
-              <span className="side-count">{venue.total}</span>
-            </button>
+          {fieldGroups.map((group) => (
+            <Tooltip key={group.field} title={group.full} placement="right">
+              <button
+                type="button"
+                className={`side-item ${field === group.field ? "is-active" : ""}`}
+                onClick={() => setField(group.field)}
+              >
+                <span className="side-item-name">{group.label}</span>
+                <span className="side-count">{group.total}</span>
+              </button>
+            </Tooltip>
           ))}
         </div>
 
@@ -188,6 +223,7 @@ export function Library() {
               <CloudUploadOutlined /> PDF 自备 · 本地优先
             </span>
           </Tooltip>
+          <span className="foot-note">领域/分级依据 CCF 目录（2026）</span>
           <span className="foot-version">v0.1 · M3</span>
         </div>
       </aside>
@@ -197,11 +233,11 @@ export function Library() {
           <div className="eyebrow">AGENTIC DATA SYSTEMS · LITERATURE</div>
           <div className="hero-row">
             <div>
-              <h1>{activeVenue ? activeVenue.display_name : "文献调研库"}</h1>
+              <h1>{activeField ? activeField.label : "文献调研库"}</h1>
               <p className="hero-desc">
-                {activeVenue
-                  ? `浏览 ${activeVenue.display_name} 中与 LLM Agent 相关的论文。`
-                  : "按会议浏览论文，挂载本地 PDF，为下一步的精读导读与个人笔记做准备。"}
+                {activeField
+                  ? `${activeField.full} · 共 ${activeField.total} 篇；领域与分级依据 CCF 推荐目录（2026）。`
+                  : "按 CCF 领域浏览论文，挂载本地 PDF，为下一步的精读导读与个人笔记做准备。"}
               </p>
             </div>
             <div className="hero-stats">
@@ -237,13 +273,26 @@ export function Library() {
           />
           <Select
             size="large"
-            value={relevance}
-            onChange={setRelevance}
+            value={yearWindow}
+            onChange={(value) => setYearWindow(value as "" | "1" | "3")}
             options={[
-              { value: "", label: "全部相关度" },
-              { value: "core", label: "核心论文" },
-              { value: "boundary", label: "边界/相关" },
-              { value: "demo", label: "Demo" },
+              { value: "", label: "全部时间" },
+              { value: "1", label: `近一年（${currentYear}）` },
+              { value: "3", label: `近三年（${currentYear - 2}–${currentYear}）` },
+            ]}
+          />
+          <Select
+            size="large"
+            value={ccfRank}
+            onChange={(value) =>
+              setCcfRank(value as "" | "A" | "B" | "C" | "other")
+            }
+            options={[
+              { value: "", label: "全部级别" },
+              { value: "A", label: "CCF-A" },
+              { value: "B", label: "CCF-B" },
+              { value: "C", label: "CCF-C" },
+              { value: "other", label: "其他" },
             ]}
           />
           <Select
@@ -304,8 +353,9 @@ export function Library() {
               type="link"
               size="small"
               onClick={() => {
-                setVenueId(undefined);
-                setRelevance("");
+                setField("");
+                setCcfRank("");
+                setYearWindow("");
                 setPdfFilter("");
                 setQuery("");
                 setRecommendedOnly(false);

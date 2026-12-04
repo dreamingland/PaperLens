@@ -16,11 +16,26 @@ def connect() -> sqlite3.Connection:
     return conn
 
 
+def _migrate_venues(conn: sqlite3.Connection) -> None:
+    """Idempotently add venue classification columns to older databases."""
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(venues)")}
+    if "field" not in columns:
+        conn.execute(
+            "ALTER TABLE venues ADD COLUMN field TEXT NOT NULL DEFAULT 'other'"
+        )
+    if "ccf_rank" not in columns:
+        conn.execute("ALTER TABLE venues ADD COLUMN ccf_rank TEXT")
+    # Must run after the columns exist (old databases lack them when schema.sql
+    # was first executed).
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_venues_field ON venues(field)")
+
+
 def init_db() -> None:
     ensure_dirs()
     conn = connect()
     try:
         conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
+        _migrate_venues(conn)
         conn.commit()
     finally:
         conn.close()

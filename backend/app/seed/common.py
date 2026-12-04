@@ -55,6 +55,32 @@ def split_authors(raw: str) -> list[str]:
 
 
 def upsert_venue(conn: sqlite3.Connection, venue: dict[str, Any]) -> None:
+    from app.services.ccf import classify_venue, load_catalog
+
+    values = (
+        venue["id"],
+        venue["name"],
+        venue["year"],
+        venue["display_order"],
+        venue.get("color"),
+    )
+    if load_catalog().available:
+        field, rank = classify_venue(venue["name"])
+        conn.execute(
+            """
+            INSERT INTO venues(id, name, year, display_order, color, field, ccf_rank)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                year = excluded.year,
+                display_order = excluded.display_order,
+                color = excluded.color,
+                field = excluded.field,
+                ccf_rank = excluded.ccf_rank
+            """,
+            (*values, field, rank),
+        )
+        return
     conn.execute(
         """
         INSERT INTO venues(id, name, year, display_order, color)
@@ -65,13 +91,7 @@ def upsert_venue(conn: sqlite3.Connection, venue: dict[str, Any]) -> None:
             display_order = excluded.display_order,
             color = excluded.color
         """,
-        (
-            venue["id"],
-            venue["name"],
-            venue["year"],
-            venue["display_order"],
-            venue.get("color"),
-        ),
+        values,
     )
 
 

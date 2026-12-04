@@ -7,6 +7,7 @@
 ### Added
 
 - **文献发现 · 参考文献模式**：查询中明确要求筛选某篇本地论文的引用文献时，自动定位该论文，优先读取 OpenAlex `referenced_works` 引文图谱；OpenAlex 不可用时解析本地 PDF 的 References 段，由 DeepSeek 结构化并逐条回查原文防止臆造。候选复用现有 LLM 主题重排与批量导入，`provenance_json.discovery` 记录 `reference_of`。
+- **文献库 · CCF 领域导航**：左侧按 CCF 2026 推荐目录的 10 个研究领域分组（未收录的会议/期刊进入「其他」），不再逐条罗列会议；年份筛选（近一年/近三年/全部）、CCF 等级（A/B/C/其他）、PDF 状态与搜索可组合；卡片与详情展示分级。内置 `backend/seed/ccf2026.json`（681 条，仅名称/领域/分级），启动时自动迁移 `venues.field/ccf_rank` 并回填旧库。
 
 ### Planned
 

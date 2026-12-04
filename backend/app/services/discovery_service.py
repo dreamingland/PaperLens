@@ -452,12 +452,15 @@ def _ensure_venue(conn: sqlite3.Connection, name: str, year: int) -> str:
     while venue_id in existing_ids:
         venue_id = f"{base}-{year}-{counter}"
         counter += 1
+    from app.services.ccf import classify_venue
+
+    field, rank = classify_venue(name)
     conn.execute(
         """
-        INSERT INTO venues(id, name, year, display_order, color)
-        VALUES (?, ?, ?, 99, NULL)
+        INSERT INTO venues(id, name, year, display_order, color, field, ccf_rank)
+        VALUES (?, ?, ?, 99, NULL, ?, ?)
         """,
-        (venue_id, name, year),
+        (venue_id, name, year, field, rank),
     )
     return venue_id
 

@@ -22,7 +22,8 @@ from app.api import (
     venues,
 )
 from app.config import ALLOWED_ORIGINS, PROJECT_DIR, load_model_config
-from app.db import get_db, init_db
+from app.db import db_session, get_db, init_db
+from app.services.ccf import refresh_venue_classification
 from app.services.jobs import mark_interrupted_jobs
 from app.services.pdf import cleanup_tmp
 
@@ -30,6 +31,8 @@ from app.services.pdf import cleanup_tmp
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    with db_session() as conn:
+        refresh_venue_classification(conn)
     cleanup_tmp()
     mark_interrupted_jobs()
     yield
