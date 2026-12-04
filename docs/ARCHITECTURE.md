@@ -47,7 +47,7 @@ flowchart LR
 | 层 | 路径 | 职责 |
 | --- | --- | --- |
 | API | `backend/app/api/` | venues、papers、pdf_import、pdf_fetch、discovery、guides、chat、notes、jobs、assets |
-| 服务 | `backend/app/services/` | `pdf`（标题/挂载/候选）、`pdf_fetch`（OA 获取）、`paper_content`（分页解析/缓存）、`figures`（图表裁剪）、`guide_service`、`chat_service`、`notes_service`、`discovery_service`、`jobs`、`llm_log` |
+| 服务 | `backend/app/services/` | `pdf`（标题/挂载/候选）、`pdf_fetch`（OA 获取）、`paper_content`（分页解析/缓存/参考文献段）、`figures`（图表裁剪）、`guide_service`、`chat_service`、`notes_service`、`discovery_service`、`citations`（参考文献模式）、`openalex`（OpenAlex 共用工具）、`jobs`、`llm_log` |
 | LLM | `backend/app/llm/client.py` | 配置加载、文本/视觉路由、流式、JSON 输出、重试与账本 |
 | 数据 | `backend/app/db.py`、`schema.sql` | 连接管理、建表、迁移辅助 |
 | Seed | `backend/app/seed/` | 调研 Markdown 解析、SIGMOD 元数据导入、venue 定义 |
@@ -175,7 +175,8 @@ flowchart LR
 - 会议官网抽取三级策略：`paper-title` 类名 → USENIX presentation 锚点 → 信息类 `<strong>`/锚点/列表回退；
 - 会议官网候选只有标题，用 OpenAlex `title.search` 补全（相似度 ≥0.85），每次任务最多 12 次查询，其余保留标题-only；
 - 重排失败时使用启发式评分并标记 `ranking_fallback`；S2 429、官网 403 等失败按源隔离，不致命；
-- 导入自动创建未收录会议（`display_order=99`），来源/查询/分数写入 `provenance_json.discovery`。
+- **参考文献模式**：查询带明确引用意图且命中本地论文时，普通检索源全部跳过，只走 `services/citations.py`：先用 DOI/标题定位 OpenAlex work 并批量取 `referenced_works`（≤200）；不可用时解析本地 PDF 的 References 文本，DeepSeek 只做结构化，每条标题必须能在原文中逐字核对，否则丢弃。候选仍复用主题重排与导入；`plan.mode="references"`，来源标签「本地论文引文」；
+- 导入自动创建未收录会议（`display_order=99`），来源/查询/分数写入 `provenance_json.discovery`；参考文献模式额外写入 `reference_of`。
 
 ## 7. LLM 集成
 

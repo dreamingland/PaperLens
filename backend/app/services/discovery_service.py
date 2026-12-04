@@ -27,11 +27,7 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 
-from app.config import (
-    CONTACT_EMAIL,
-    OPENALEX_API_KEY,
-    SEMANTIC_SCHOLAR_API_KEY,
-)
+from app.config import CONTACT_EMAIL, SEMANTIC_SCHOLAR_API_KEY
 from app.db import db_session
 from app.llm.client import LLMError, parse_json_loose, sync_chat
 from app.seed.common import (
@@ -41,8 +37,23 @@ from app.seed.common import (
     shorten_text,
     upsert_paper,
 )
+from app.services.citations import (
+    find_reference_target,
+    has_citation_intent,
+    reference_search,
+)
 from app.services.jobs import update_job
 from app.services.llm_log import log_llm_response
+from app.services.openalex import (
+    OPENALEX_SELECT as _OPENALEX_SELECT,
+    abstract_from_inverted_index as _abstract_from_inverted_index,
+    candidate_from_openalex_work as _candidate_from_openalex_work,
+    clean_title as _clean_title,
+    filter_safe as _filter_safe,
+    normalize_doi as _normalize_doi,
+    openalex_request as _openalex_request,
+    to_int as _to_int,
+)
 from app.services.pdf import title_similarity
 
 USER_AGENT = "PaperLens/0.1 (local literature assistant)"
@@ -50,20 +61,19 @@ HTTP_TIMEOUT = 25.0
 DISCOVERY_MAX_RERANK = 40
 DISCOVERY_MAX_DISPLAY = 25
 DISCOVERY_SCORE_THRESHOLD = 40
+REFERENCE_MAX_RERANK = 60
+REFERENCE_SCORE_THRESHOLD = 30
 ABSTRACT_PROMPT_CHARS = 600
-ABSTRACT_STORE_CHARS = 4000
 CONFERENCE_MAX_TITLES = 40
 CONFERENCE_MAX_PAGES = 3
 CONFERENCE_MAX_BYTES = 4 * 1024 * 1024
 ENRICH_MAX_LOOKUPS = 12
 TITLE_ENRICH_THRESHOLD = 0.85
 
-OPENALEX_API = "https://api.openalex.org"
 S2_SEARCH_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
 ARXIV_API = "https://export.arxiv.org/api/query"
 
 ARXIV_ID_RE = re.compile(r"(\d{4}\.\d{4,5})(v\d+)?")
-DOI_PREFIX_RE = re.compile(r"^(https?://(dx\.)?doi\.org/|doi:\s*)", re.IGNORECASE)
 ATOM_NS = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
 
 
@@ -80,6 +90,9 @@ class SearchContext:
     venue_homepage: str | None = None
     topic: str = ""
     warnings: list[str] = field(default_factory=list)
+    reference_paper: dict[str, Any] | None = None
+    reference_source_detail: str | None = None
+    job_id: str | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -163,13 +176,6 @@ def _get_json(
     return response.json()
 
 
-def _normalize_doi(value: str | None) -> str | None:
-    if not value:
-        return None
-    text = DOI_PREFIX_RE.sub("", str(value).strip()).strip().lower()
-    return text or None
-
-
 def _arxiv_base_id(value: str | None) -> str | None:
     if not value:
         return None
@@ -177,41 +183,11 @@ def _arxiv_base_id(value: str | None) -> str | None:
     return match.group(1) if match else None
 
 
-def _to_int(value: Any) -> int | None:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
-
-
 def _clamp_int(value: Any, low: int, high: int) -> int | None:
     number = _to_int(value)
     if number is None:
         return None
     return max(low, min(high, number))
-
-
-def _clean_title(text: str | None) -> str:
-    raw = unescape(clean_markdown(str(text or "")))
-    raw = re.sub(r"<[^>]+>", " ", raw)
-    raw = re.sub(r"\s+", " ", raw).strip()
-    return raw.rstrip(".").strip()
-
-
-def _abstract_from_inverted_index(index: Any) -> str | None:
-    if not isinstance(index, dict) or not index:
-        return None
-    positions: list[tuple[int, str]] = []
-    for word, spots in index.items():
-        if not isinstance(spots, list):
-            continue
-        for spot in spots:
-            if isinstance(spot, int):
-                positions.append((spot, str(word)))
-    if not positions:
-        return None
-    positions.sort()
-    return " ".join(word for _, word in positions)[:ABSTRACT_STORE_CHARS]
 
 
 def _keyword_tokens(keywords: list[str]) -> list[str]:
@@ -226,11 +202,6 @@ def _keyword_tokens(keywords: list[str]) -> list[str]:
     return tokens
 
 
-def _filter_safe(text: str) -> str:
-    """Strip characters that OpenAlex/S2 use as filter separators."""
-    return re.sub(r"[|,&:\n\r\t]+", " ", text).strip()
-
-
 # ---------------------------------------------------------------------------
 # Query planning
 # ---------------------------------------------------------------------------
@@ -239,6 +210,8 @@ PLAN_SYSTEM_PROMPT = """你是文献检索规划助手。根据用户的检索�
 
 字段：
 {{
+  "mode": "search 或 references；用户要从某篇本地文献的参考文献/引用文献中筛选时用 references，否则 search",
+  "local_paper_title": "mode=references 时填该论文在下方『已知本地文献』中的完整标题（逐字复制）；否则 null",
   "keywords": ["英文检索词，2-6 个"],
   "venue_name": "会议/期刊短名，如 INFOCOM、SIGMOD、NeurIPS；没有则为 null",
   "venue_year": 2026 或 null,
@@ -251,9 +224,12 @@ PLAN_SYSTEM_PROMPT = """你是文献检索规划助手。根据用户的检索�
 - keywords 必须是英文（用户可能用中文描述），优先核心术语。
 - venue 与年份分开识别，例如 "InfoCom 2026" → venue_name=INFOCOM、venue_year=2026。
 - 若用户提出主题约束（如"核心内容采用了智能体"），在 topic 中完整保留。
+- 只有当用户明确要分析某篇本地文献的参考文献、引用文献、引文时，mode 才设为 references；local_paper_title 必须逐字取自下方列表；列表中没有对应文献时保持 mode=search、local_paper_title=null。
 - 只输出 JSON。
 
-已知文献库中的会议（用于消歧）：{known_venues}"""
+已知文献库中的会议（用于消歧）：{known_venues}
+已知本地文献（仅有本地 PDF，用于 references 模式）：
+{known_papers}"""
 
 
 def _fallback_plan(query: str) -> dict[str, Any]:
@@ -267,6 +243,8 @@ def _fallback_plan(query: str) -> dict[str, Any]:
             break
     year_match = re.search(r"\b(20\d{2})\b", query)
     return {
+        "mode": "search",
+        "local_paper_title": None,
         "keywords": keywords,
         "venue_name": venue_name,
         "venue_year": _to_int(year_match.group(1)) if year_match else None,
@@ -304,7 +282,18 @@ def _sanitize_plan(raw: dict[str, Any], query: str) -> dict[str, Any]:
     topic = raw.get("topic")
     topic = str(topic).strip()[:300] if isinstance(topic, str) else fallback["topic"]
 
+    mode = str(raw.get("mode") or "").strip().casefold()
+    mode = "references" if mode == "references" else "search"
+
+    local_title = raw.get("local_paper_title")
+    if isinstance(local_title, str) and local_title.strip():
+        local_title = _clean_title(local_title)[:300] or None
+    else:
+        local_title = None
+
     return {
+        "mode": mode,
+        "local_paper_title": local_title,
         "keywords": keywords or fallback["keywords"],
         "venue_name": venue_name,
         "venue_year": venue_year,
@@ -319,11 +308,15 @@ def plan_query(
     history: list[dict[str, str]],
     known_venues: str,
     job_id: str,
+    known_papers: str = "",
 ) -> tuple[dict[str, Any], bool]:
     messages: list[dict[str, Any]] = [
         {
             "role": "system",
-            "content": PLAN_SYSTEM_PROMPT.format(known_venues=known_venues or "（暂无）"),
+            "content": PLAN_SYSTEM_PROMPT.format(
+                known_venues=known_venues or "（暂无）",
+                known_papers=known_papers or "（暂无）",
+            ),
         }
     ]
     for item in history[-6:]:
@@ -480,17 +473,6 @@ _OPENALEX_SELECT = (
 _SOURCE_CACHE: dict[str, tuple[str | None, str | None]] = {}
 
 
-def _openalex_request(
-    client: httpx.Client, path: str, params: dict[str, Any]
-) -> Any:
-    query = dict(params)
-    if CONTACT_EMAIL:
-        query["mailto"] = CONTACT_EMAIL
-    if OPENALEX_API_KEY:
-        query["api_key"] = OPENALEX_API_KEY
-    return _get_json(client, OPENALEX_API + path, query)
-
-
 def _resolve_openalex_source(
     client: httpx.Client, venue_name: str
 ) -> tuple[str | None, str | None]:
@@ -538,40 +520,6 @@ def _resolve_openalex_source(
     result = (best[1], best[2]) if best and best[0] > 0 else (None, None)
     _SOURCE_CACHE[cache_key] = result
     return result
-
-
-def _candidate_from_openalex_work(work: dict[str, Any]) -> dict[str, Any] | None:
-    title = _clean_title(work.get("title") or work.get("display_name"))
-    if not title:
-        return None
-    authors = [
-        str((item.get("author") or {}).get("display_name") or "").strip()
-        for item in work.get("authorships") or []
-    ]
-    authors = [name for name in authors if name][:50]
-    abstract = _abstract_from_inverted_index(work.get("abstract_inverted_index"))
-    primary = work.get("primary_location") or {}
-    source = primary.get("source") or {}
-    raw_venue = primary.get("raw_source_name") or source.get("display_name")
-    doi = _normalize_doi(work.get("doi"))
-    landing = primary.get("landing_page_url")
-    if not landing:
-        landing = f"https://doi.org/{doi}" if doi else str(work.get("id") or "")
-    pdf_url = (work.get("best_oa_location") or {}).get("pdf_url")
-    return {
-        "title": title,
-        "authors": authors,
-        "abstract": abstract,
-        "venue": str(raw_venue).strip() if raw_venue else None,
-        "venue_name": None,
-        "year": _to_int(work.get("publication_year")),
-        "doi": doi,
-        "arxiv_id": None,
-        "url": landing,
-        "pdf_url": pdf_url,
-        "citation_count": _to_int(work.get("cited_by_count")),
-        "source": "openalex",
-    }
 
 
 def _openalex_search(client: httpx.Client, ctx: SearchContext) -> list[dict[str, Any]]:
@@ -1058,6 +1006,10 @@ SEARCH_SOURCES: list[SearchSource] = [
     ("arxiv", "arXiv", _arxiv_search),
 ]
 
+# Reference mode is a separate, single-source pipeline; keep it out of the
+# normal registry so ordinary searches are unaffected.
+REFERENCE_SOURCE: SearchSource = ("references", "本地论文引文", reference_search)
+
 _SOURCE_URL_PRIORITY = {
     "openalex": 0,
     "semantic_scholar": 1,
@@ -1213,9 +1165,11 @@ def _mark_in_library(candidates: list[dict[str, Any]]) -> None:
         candidate["library_paper_id"] = paper_id
 
 
-def _fallback_rank(candidates: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _fallback_rank(
+    candidates: list[dict[str, Any]], max_display: int = DISCOVERY_MAX_DISPLAY
+) -> list[dict[str, Any]]:
     ranked = [{**candidate, "score": None, "reason": None} for candidate in candidates]
-    return ranked[:DISCOVERY_MAX_DISPLAY]
+    return ranked[:max_display]
 
 
 def _rerank_candidates(
@@ -1223,6 +1177,9 @@ def _rerank_candidates(
     plan: dict[str, Any],
     candidates: list[dict[str, Any]],
     job_id: str,
+    *,
+    threshold: int = DISCOVERY_SCORE_THRESHOLD,
+    max_display: int = DISCOVERY_MAX_DISPLAY,
 ) -> tuple[list[dict[str, Any]], bool]:
     if not candidates:
         return [], True
@@ -1247,11 +1204,17 @@ def _rerank_candidates(
     venue_note = ""
     if ctx.venue_name:
         venue_note = f"目标会议：{ctx.venue_name} {ctx.venue_year or ''}".strip() + "\n"
+    reference_note = ""
+    if ctx.reference_paper:
+        reference_note = (
+            f"候选均来自本地文献《{ctx.reference_paper.get('title')}》的参考文献；"
+            "部分候选可能只有标题，请仅依据标题判断。\n"
+        )
     prompt = f"""你是文献筛选助手。请判断每篇候选论文是否满足用户的文献需求。
 
 用户需求：{ctx.query}
 解析主题：{plan.get('topic') or '（无）'}
-{venue_note}候选列表：
+{venue_note}{reference_note}候选列表：
 {chr(10).join(lines)}
 
 筛选标准：
@@ -1268,7 +1231,7 @@ def _rerank_candidates(
             [{"role": "user", "content": prompt}], temperature=0.2, max_tokens=4000
         )
     except LLMError:
-        return _fallback_rank(candidates), False
+        return _fallback_rank(candidates, max_display), False
     with db_session() as conn:
         log_llm_response(conn, response, purpose="discovery_rerank", job_id=job_id)
         conn.commit()
@@ -1276,7 +1239,7 @@ def _rerank_candidates(
     payload = parse_json_loose(response.content)
     results = payload.get("results")
     if not isinstance(results, list):
-        return _fallback_rank(candidates), False
+        return _fallback_rank(candidates, max_display), False
 
     scores: dict[int, tuple[int, str]] = {}
     for item in results:
@@ -1291,7 +1254,7 @@ def _rerank_candidates(
         reason = str(item.get("reason") or "").strip()[:200]
         scores[index] = (score, reason)
     if not scores:
-        return _fallback_rank(candidates), False
+        return _fallback_rank(candidates, max_display), False
 
     ranked: list[dict[str, Any]] = []
     for index, candidate in enumerate(candidates, 1):
@@ -1299,10 +1262,8 @@ def _rerank_candidates(
             score, reason = scores[index]
             ranked.append({**candidate, "score": score, "reason": reason})
     ranked.sort(key=lambda item: item["score"], reverse=True)
-    filtered = [
-        item for item in ranked if item["score"] >= DISCOVERY_SCORE_THRESHOLD
-    ]
-    return filtered[:DISCOVERY_MAX_DISPLAY], True
+    filtered = [item for item in ranked if item["score"] >= threshold]
+    return filtered[:max_display], True
 
 
 # ---------------------------------------------------------------------------
@@ -1409,6 +1370,9 @@ def import_candidates(
                     "sources": sources,
                     "score": item.get("score"),
                     "reason": (item.get("reason") or None),
+                    "reference_of": (
+                        str(item.get("reference_of") or "").strip()[:300] or None
+                    ),
                     "url": url,
                     "imported_at": now_iso(),
                 }
@@ -1452,6 +1416,17 @@ def _known_venues_label() -> str:
     return "、".join(f"{row['name']} {row['year']}" for row in rows)
 
 
+def _known_local_papers_label(limit: int = 40) -> str:
+    with db_session() as conn:
+        rows = conn.execute(
+            "SELECT title FROM papers WHERE pdf_status = 'local' "
+            "AND pdf_path IS NOT NULL ORDER BY updated_at DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+    titles = [f"- {row['title'][:200]}" for row in rows if row["title"]]
+    return "\n".join(titles) if titles else "（暂无）"
+
+
 def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]]) -> None:
     _update(
         job_id,
@@ -1462,36 +1437,84 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]]) ->
         started=True,
     )
 
-    plan, plan_ok = plan_query(query, history, _known_venues_label(), job_id)
+    plan, plan_ok = plan_query(
+        query, history, _known_venues_label(), job_id, _known_local_papers_label()
+    )
     warnings: list[str] = [] if plan_ok else ["查询解析模型不可用，已退化为关键词检索"]
+
+    reference_target = None
+    intent = has_citation_intent(query) or plan.get("mode") == "references"
+    if intent:
+        with db_session() as conn:
+            reference_target = find_reference_target(
+                conn, query, history, plan.get("local_paper_title"), warnings
+            )
+        if reference_target is None:
+            warnings.append(
+                "未能在本地文献库中匹配到要分析参考文献的论文，已按普通检索处理"
+            )
+    reference_mode = reference_target is not None
+    reference_title = reference_target.title if reference_target else ""
+    reference_short = shorten_text(reference_title, 40) if reference_title else ""
+
+    if reference_mode:
+        plan = {
+            **plan,
+            "mode": "references",
+            "local_paper_title": reference_title,
+            "venue_name": None,
+            "venue_year": None,
+            "venue_homepage": None,
+        }
+        _update(
+            job_id,
+            status="running",
+            stage="reading_references",
+            progress=12,
+            message=f"正在读取《{reference_short}》的参考文献…",
+        )
+    else:
+        plan = {**plan, "mode": "search", "local_paper_title": None}
 
     ctx = SearchContext(
         query=query,
         keywords=list(plan.get("keywords") or []),
-        venue_name=plan.get("venue_name"),
-        venue_year=plan.get("venue_year"),
-        venue_homepage=plan.get("venue_homepage"),
+        venue_name=None if reference_mode else plan.get("venue_name"),
+        venue_year=None if reference_mode else plan.get("venue_year"),
+        venue_homepage=None if reference_mode else plan.get("venue_homepage"),
         topic=plan.get("topic") or "",
+        reference_paper=reference_target.as_plan_dict() if reference_target else None,
+        job_id=job_id,
     )
 
     attempts: list[dict[str, Any]] = []
     batches: list[list[dict[str, Any]]] = []
-    sources = [
-        (key, label, function)
-        for key, label, function in SEARCH_SOURCES
-        if not (key == "arxiv" and ctx.venue_name)
-    ]
+    if reference_mode:
+        sources = [REFERENCE_SOURCE]
+    else:
+        sources = [
+            (key, label, function)
+            for key, label, function in SEARCH_SOURCES
+            if not (key == "arxiv" and ctx.venue_name)
+        ]
+    max_rerank = REFERENCE_MAX_RERANK if reference_mode else DISCOVERY_MAX_RERANK
 
     with _client() as client:
         total = len(sources)
         for position, (key, label, function) in enumerate(sources):
             progress = 15 + int(position * 35 / max(total, 1))
+            if reference_mode:
+                message = f"正在读取《{reference_short}》的参考文献…"
+                stage = "reading_references"
+            else:
+                message = f"正在检索 {label}…（{position + 1}/{total}）"
+                stage = "searching"
             _update(
                 job_id,
                 status="running",
-                stage="searching",
+                stage=stage,
                 progress=progress,
-                message=f"正在检索 {label}…（{position + 1}/{total}）",
+                message=message,
             )
             try:
                 batch = function(client, ctx)
@@ -1502,7 +1525,11 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]]) ->
                         "label": label,
                         "status": status,
                         "count": len(batch),
-                        "detail": None,
+                        "detail": (
+                            ctx.reference_source_detail
+                            if key == "references"
+                            else None
+                        ),
                     }
                 )
                 batches.append(batch)
@@ -1548,6 +1575,18 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]]) ->
         fetched = sum(len(batch) for batch in batches)
         candidates = _merge_candidates(batches, ctx)
 
+        if reference_mode and reference_target:
+            target_key = normalize_title(reference_target.title)
+            target_doi = _normalize_doi(reference_target.doi)
+            candidates = [
+                candidate
+                for candidate in candidates
+                if normalize_title(candidate.get("title") or "") != target_key
+                and not (target_doi and candidate.get("doi") == target_doi)
+            ]
+            for candidate in candidates:
+                candidate["reference_of"] = reference_title[:300]
+
         conference_only = [
             candidate
             for candidate in candidates
@@ -1555,7 +1594,7 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]]) ->
             and not candidate.get("doi")
             and not candidate.get("abstract")
         ]
-        if conference_only:
+        if conference_only and not reference_mode:
             _update(
                 job_id,
                 status="running",
@@ -1565,8 +1604,14 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]]) ->
             )
             _enrich_conference_titles(client, conference_only, ctx)
 
+    merged_total = len(candidates)
     candidates.sort(key=lambda item: _heuristic_score(item, ctx), reverse=True)
-    candidates = candidates[:DISCOVERY_MAX_RERANK]
+    if len(candidates) > max_rerank:
+        if reference_mode:
+            warnings.append(
+                f"参考文献共 {len(candidates)} 篇，智能排序仅处理关键词最相关的前 {max_rerank} 篇"
+            )
+        candidates = candidates[:max_rerank]
     _mark_in_library(candidates)
 
     _update(
@@ -1576,9 +1621,18 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]]) ->
         progress=65,
         message=f"正在智能排序 {len(candidates)} 篇候选…",
     )
-    displayed, rank_ok = _rerank_candidates(ctx, plan, candidates, job_id)
+    displayed, rank_ok = _rerank_candidates(
+        ctx,
+        plan,
+        candidates,
+        job_id,
+        threshold=REFERENCE_SCORE_THRESHOLD if reference_mode else DISCOVERY_SCORE_THRESHOLD,
+        max_display=DISCOVERY_MAX_DISPLAY,
+    )
     if not rank_ok:
         warnings.append("智能排序不可用，已按关键词相关度展示候选")
+    if reference_mode and candidates and not displayed:
+        warnings.append(f"《{reference_short}》的参考文献中没有找到与主题足够相关的文献")
 
     for index, candidate in enumerate(displayed, 1):
         candidate["cid"] = f"c{index}"
@@ -1588,22 +1642,34 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]]) ->
         "query": query,
         "plan": {
             **plan,
+            "mode": "references" if reference_mode else "search",
+            "local_paper_title": reference_title if reference_mode else None,
+            "reference_paper": (
+                reference_target.as_plan_dict() if reference_target else None
+            ),
             "venue_resolved": bool(ctx.venue_name),
         },
         "candidates": displayed,
         "attempts": attempts,
         "stats": {
             "fetched": fetched,
-            "merged": len(candidates),
-            "reranked": min(len(candidates), DISCOVERY_MAX_RERANK),
+            "merged": merged_total,
+            "reranked": min(merged_total, max_rerank),
             "displayed": len(displayed),
         },
         "ranking_fallback": not rank_ok,
         "warnings": warnings,
     }
-    message = (
-        f"找到 {len(displayed)} 篇候选文献" if displayed else "没有找到匹配文献"
-    )
+    if reference_mode:
+        message = (
+            f"在《{reference_short}》的参考文献中找到 {len(displayed)} 篇相关文献"
+            if displayed
+            else f"《{reference_short}》的参考文献中没有找到相关文献"
+        )
+    else:
+        message = (
+            f"找到 {len(displayed)} 篇候选文献" if displayed else "没有找到匹配文献"
+        )
     _update(
         job_id,
         status="succeeded",

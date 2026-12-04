@@ -15,6 +15,16 @@ from app.services.pdf import extract_pdf_info, resolve_pdf_path
 CONTENT_CACHE_DIR = CACHE_DIR / "paper_content"
 CHUNK_PAGES = 5
 MAX_CONTEXT_CHARS = 45000
+REFERENCE_MAX_CHARS = 30000
+
+REFERENCE_HEADING_RE = re.compile(
+    r"^\s*(References|REFERENCES|Bibliography)\s*$", re.MULTILINE
+)
+REFERENCE_NOISE_RE = re.compile(
+    r"^\s*(?:Authorized licensed use limited to:.*|Downloaded on .* from IEEE Xplore.*|"
+    r"Restrictions apply\.?|Page \d+(?: of \d+)?\s*|\d{1,3}\s*)$",
+    re.IGNORECASE | re.MULTILINE,
+)
 
 STOPWORDS = {
     "the", "and", "for", "with", "that", "this", "from", "are", "was", "were",
@@ -28,12 +38,54 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def _reference_start_page(doc: fitz.Document) -> int | None:
-    for index in range(len(doc) - 1, len(doc) // 2, -1):
+def reference_start_page(doc: fitz.Document) -> int | None:
+    """Return the 1-based page that starts the reference list, if any."""
+    for index in range(len(doc) - 1, -1, -1):
         text = doc[index].get_text("text")
-        if re.search(r"^\s*(References|REFERENCES|Bibliography)\s*$", text, re.MULTILINE):
+        if REFERENCE_HEADING_RE.search(text):
             return index + 1  # 1-based page number
     return None
+
+
+def extract_reference_text(
+    pdf_path: Path, max_chars: int = REFERENCE_MAX_CHARS
+) -> dict[str, Any]:
+    """Extract the reference list text starting at the References heading.
+
+    The heading page may hold tables/figures before the heading (common in
+    two-column IEEE papers), so slice inside the page text at the heading.
+    """
+    doc = fitz.open(pdf_path)
+    try:
+        page_count = len(doc)
+        start_page = reference_start_page(doc)
+        if start_page is None:
+            return {
+                "text": "",
+                "start_page": None,
+                "page_count": page_count,
+                "char_count": 0,
+                "truncated": False,
+            }
+        raw = "\n".join(
+            doc[page].get_text("text") for page in range(start_page - 1, page_count)
+        )
+        match = REFERENCE_HEADING_RE.search(raw)
+        if match:
+            raw = raw[match.start() :]
+        raw = REFERENCE_NOISE_RE.sub("", raw)
+        raw = re.sub(r"\n{3,}", "\n\n", raw).strip()
+        char_count = len(raw)
+        text = raw[:max_chars]
+        return {
+            "text": text,
+            "start_page": start_page,
+            "page_count": page_count,
+            "char_count": char_count,
+            "truncated": char_count > max_chars,
+        }
+    finally:
+        doc.close()
 
 
 def _query_terms(question: str) -> list[str]:
@@ -54,7 +106,7 @@ def extract_paper_content(pdf_path: Path, sha256: str) -> dict[str, Any]:
     try:
         page_count = len(doc)
         info = extract_pdf_info(pdf_path)
-        ref_page = _reference_start_page(doc)
+        ref_page = reference_start_page(doc)
         content_end = (ref_page - 1) if ref_page else page_count
         content_end = max(1, min(content_end, page_count))
 

@@ -61,6 +61,7 @@ class DiscoveryImportItem(BaseModel):
     sources: list[str] = Field(default_factory=list, max_length=10)
     score: int | None = Field(default=None, ge=0, le=100)
     reason: str | None = Field(default=None, max_length=500)
+    reference_of: str | None = Field(default=None, max_length=300)
 
 
 class DiscoveryImportRequest(BaseModel):

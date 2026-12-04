@@ -1396,6 +1396,11 @@ a {
   font-size: 12.5px;
 }
 
+.discovery-reference-paper {
+  color: var(--accent-dark);
+  font-size: 12.5px;
+}
+
 .discovery-attempts {
   display: flex;
   flex-wrap: wrap;

@@ -30,6 +30,7 @@ import type {
 const STAGE_LABELS: Record<string, string> = {
   queued: "排队",
   parsing: "理解需求",
+  reading_references: "读取参考文献",
   searching: "检索来源",
   merging: "合并去重",
   ranking: "智能排序",
@@ -41,6 +42,7 @@ const SOURCE_LABELS: Record<string, string> = {
   conference: "会议官网",
   semantic_scholar: "S2",
   arxiv: "arXiv",
+  references: "引文",
 };
 
 const ATTEMPT_LABELS: Record<string, string> = {
@@ -92,6 +94,9 @@ function assistantSummary(entry: AssistantEntry): string {
     .slice(0, 6)
     .map((candidate) => candidate.title)
     .join("；");
+  if (plan.mode === "references" && plan.reference_paper) {
+    return `筛选《${plan.reference_paper.title}》的参考文献：「${entry.query}」，${plan.topic || "无主题约束"}；候选 ${entry.result.candidates.length} 篇${titles ? `：${titles}` : ""}`;
+  }
   return `检索「${entry.query}」：${plan.topic || ""}${venue}；候选 ${entry.result.candidates.length} 篇${titles ? `：${titles}` : ""}`;
 }
 
@@ -307,6 +312,7 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
         sources: candidate.sources,
         score: candidate.score,
         reason: candidate.reason,
+        reference_of: candidate.reference_of || undefined,
       }));
       const response = await api.importDiscoveredPapers({
         items: payloadItems,
@@ -392,11 +398,23 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
         {entry.status === "done" && result && (
           <>
             <div className="discovery-plan">
-              <Tag className="discovery-venue-tag">
-                {result.plan.venue_name
-                  ? `${result.plan.venue_name}${result.plan.venue_year ? ` ${result.plan.venue_year}` : ""}`
-                  : "不限会议"}
-              </Tag>
+              {result.plan.mode === "references" && result.plan.reference_paper ? (
+                <>
+                  <Tag className="discovery-venue-tag">参考文献</Tag>
+                  <Link
+                    className="discovery-reference-paper"
+                    to={`/papers/${result.plan.reference_paper.id}`}
+                  >
+                    《{result.plan.reference_paper.title}》
+                  </Link>
+                </>
+              ) : (
+                <Tag className="discovery-venue-tag">
+                  {result.plan.venue_name
+                    ? `${result.plan.venue_name}${result.plan.venue_year ? ` ${result.plan.venue_year}` : ""}`
+                    : "不限会议"}
+                </Tag>
+              )}
               {result.plan.keywords.map((keyword) => (
                 <Tag className="mini-tag discovery-keyword" key={keyword}>
                   {keyword}
@@ -435,8 +453,16 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
               <Alert
                 type="info"
                 showIcon
-                message="没有找到匹配的候选文献"
-                description="可以换个表述、放宽会议/年份限制，或稍后重试。"
+                message={
+                  result.plan.mode === "references" && result.plan.reference_paper
+                    ? `没有在《${result.plan.reference_paper.title}》的参考文献中找到与主题相关的条目`
+                    : "没有找到匹配的候选文献"
+                }
+                description={
+                  result.plan.mode === "references"
+                    ? "可以换个主题表述；OpenAlex 未收录时会自动解析本地 PDF 的参考文献。"
+                    : "可以换个表述、放宽会议/年份限制，或稍后重试。"
+                }
               />
             ) : (
               <>

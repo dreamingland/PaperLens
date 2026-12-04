@@ -55,6 +55,25 @@ Unpaywall 需要配置 `PAPERLENS_CONTACT_EMAIL`，未配置时跳过。此功�
 - 会议官网候选超过 12 篇时，只有前 12 篇会补全元数据，其余仅保留标题；
 - 结果只保留在任务记录中，关闭对话框后历史对话不持久化（可通过任务结果接口重新获取）。
 
+### 4.1 从本地论文的参考文献中筛选
+
+查询中直接点名本地库里的论文，并说明要筛选其引用文献，例如：
+
+> 本地论文，RAP: Resource-Adaptive Planning for Efficient LLM Tool Calling in Edge Computing。它引用的文献中，哪些和云边端环境下大模型使用相关。
+
+系统会：
+
+1. 按标题/DOI/arXiv 匹配本地论文（需要本地 PDF，或带 DOI/arXiv 的元数据）；
+2. 优先读取 OpenAlex 引文图谱；OpenAlex 未收录时解析本地 PDF 的 References 段；
+3. 用同一套 LLM 重排按主题打分，候选带「引文」来源标签，可勾选导入；
+4. 导入时在 `provenance_json.discovery` 记录 `reference_of`。
+
+提示：
+
+- 来源行会同时显示 OpenAlex 与本地 PDF 标注的数量，两者可能不一致（OpenAlex 未收录部分引文）；
+- PDF 兜底由 DeepSeek 结构化参考文献，每条标题必须能在 PDF 原文中核对，核对失败的条目会被丢弃并提示；
+- 未匹配到本地论文时会提示并回退为普通检索。
+
 ## 5. 生成导读
 
 在论文详情页点击「生成导读」：

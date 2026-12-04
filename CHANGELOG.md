@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- **文献发现 · 参考文献模式**：查询中明确要求筛选某篇本地论文的引用文献时，自动定位该论文，优先读取 OpenAlex `referenced_works` 引文图谱；OpenAlex 不可用时解析本地 PDF 的 References 段，由 DeepSeek 结构化并逐条回查原文防止臆造。候选复用现有 LLM 主题重排与批量导入，`provenance_json.discovery` 记录 `reference_of`。
+
 ### Planned
 
 - 导读/笔记联动：图表卡片「插入笔记」、页码跳转

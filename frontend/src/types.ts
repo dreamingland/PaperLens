@@ -255,6 +255,16 @@ export interface HealthResponse {
   };
 }
 
+export type DiscoveryMode = "search" | "references";
+
+export interface ReferencePaper {
+  id: string;
+  title: string;
+  doi: string | null;
+  arxiv_id: string | null;
+  has_pdf: boolean;
+}
+
 export interface DiscoveryPlan {
   keywords: string[];
   venue_name: string | null;
@@ -262,6 +272,9 @@ export interface DiscoveryPlan {
   venue_homepage: string | null;
   topic: string | null;
   notes: string | null;
+  mode?: DiscoveryMode;
+  local_paper_title?: string | null;
+  reference_paper?: ReferencePaper | null;
   venue_resolved?: boolean;
 }
 
@@ -281,6 +294,7 @@ export interface DiscoveryCandidate {
   sources: string[];
   score: number | null;
   reason: string | null;
+  reference_of?: string | null;
   in_library: boolean;
   library_paper_id: string | null;
 }
