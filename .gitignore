@@ -1,0 +1,32 @@
+# Runtime data: SQLite, source PDFs, figures, notes images, caches, backups
+data/
+
+# Secrets and local model config
+config/api_models.json
+config/*.local.json
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+backend/.venv/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Local AI tooling
+.claude/
+
+# Cache/logs
+.ruff_cache/
+*.tsbuildinfo
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

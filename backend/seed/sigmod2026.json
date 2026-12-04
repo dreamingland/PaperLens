@@ -1,0 +1,116 @@
+[
+  {
+    "filename": "AgenticScholar Agentic Data Management with PipelineOrchestration for Scholarly Corpora.pdf",
+    "title": "AgenticScholar: Agentic Data Management with Pipeline Orchestration for Scholarly Corpora",
+    "authors": [
+      "Hai Lan",
+      "Tingting Wang",
+      "Zhifeng Bao",
+      "Guoliang Li",
+      "Daomin Ji",
+      "Ge Lee",
+      "Feng Luo",
+      "Zi Huang",
+      "Hailang Qiu",
+      "Gang Hua"
+    ],
+    "summary": "首个面向学术语料库的 agentic 数据管理系统，将检索、信息抽取、知识发现等能力组织为 DAG 管道；以 LLM 做混合查询规划，并通过分类锚定知识图谱与统一算子系统提升多模态学术分析效率。",
+    "tags": ["SIGMOD 2026", "Agentic Data Management", "Scholarly Corpora", "Pipeline Orchestration"],
+    "aliases": ["AgenticScholar"]
+  },
+  {
+    "filename": "BAT Target-Instance-Free Data Preparation Synthesis viaLLM-Driven Tree Search.pdf",
+    "title": "BAT: Target-Instance-Free Data Preparation Synthesis via LLM-Driven Tree Search",
+    "authors": [
+      "Congcong Ge",
+      "Yachuan Liu",
+      "Yixuan Tang",
+      "Yifan Zhu",
+      "Yaofeng Tu",
+      "Yunjun Gao"
+    ],
+    "summary": "首个无目标实例约束的端到端自动化数据准备框架：用 LLM 驱动 MCTS 在 DPAS 动作沙盒中搜索转换管道，并以 EPO 在真实源数据上试运行纠错，无需目标表实例即可合成高准确率数据准备管道。",
+    "tags": ["SIGMOD 2026", "Data Preparation", "MCTS", "LLM Tree Search"],
+    "aliases": ["BAT"]
+  },
+  {
+    "filename": "CONE Embeddings for Complex Numerical Data PreservingUnit and Variable Semantics.pdf",
+    "title": "CONE: Embeddings for Complex Numerical Data Preserving Unit and Variable Semantics",
+    "authors": [
+      "Gyanendra Shrestha",
+      "Anna Pyayt",
+      "Michael Gubanov"
+    ],
+    "summary": "面向数值与表格数据的混合 Transformer 嵌入模型，将数值、区间、高斯分布与单位、属性名组合成保持距离语义的复合嵌入，绕过子词切分缺陷；在 DROP 上 F1 达 87.28%，显著优于 SOTA。",
+    "tags": ["SIGMOD 2026", "Numerical Embeddings", "Unit Semantics", "Table Understanding"],
+    "aliases": ["CONE"]
+  },
+  {
+    "filename": "Chatty-KG A Multi-Agent AI System for On-DemandConversational Question Answering over Knowledge Graphs.pdf",
+    "title": "Chatty-KG: A Multi-Agent AI System for On-Demand Conversational Question Answering over Knowledge Graphs",
+    "authors": [
+      "Reham Omar",
+      "Abdelghny Orogat",
+      "Ibrahim Abdelaziz",
+      "Omij Mangukiya",
+      "Panos Kalnis",
+      "Essam Mansour"
+    ],
+    "summary": "免训练、免离线索引的多 agent 对话式知识图谱问答系统：Context/SPARQL/Critic 等 agent 协作完成指代消解、SPARQL 生成与断言验证，可直接零样本接入任意标准 SPARQL 端点。",
+    "tags": ["SIGMOD 2026", "KGQA", "Multi-Agent", "SPARQL"],
+    "aliases": ["Chatty-KG"]
+  },
+  {
+    "filename": "Cut Costs Not Accuracy LLM-Powered Data Processing with Guarantees.pdf",
+    "title": "Cut Costs, Not Accuracy: LLM-Powered Data Processing with Guarantees",
+    "authors": [
+      "Sepanta Zeighami",
+      "Shreya Shankar",
+      "Aditya Parameswaran"
+    ],
+    "summary": "在严格质量保证下降低 LLM 数据处理成本：低价模型全量处理 + 基于 Betting 集中界的主动采样审计，一旦质量达标即停止调用高价模型；平均降本 86%，并给出非渐近统计保证。",
+    "tags": ["SIGMOD 2026", "Cost Efficiency", "LLM Data Processing", "Statistical Guarantees"],
+    "aliases": ["BARGAIN"]
+  },
+  {
+    "filename": "DRAMA Unifying Data Retrieval and Analysis for Open-Domain Analytic Queries.pdf",
+    "title": "DRAMA: Unifying Data Retrieval and Analysis for Open-Domain Analytic Queries",
+    "authors": [
+      "Chuxuan Hu",
+      "Maxwell Yang",
+      "James Weiland",
+      "Yeji Lim",
+      "Suhas Palawala",
+      "Daniel Kang"
+    ],
+    "summary": "统一开放域数据检索、转换与分析的端到端范式与多智能体系统 DramaBot，配套 DramaBench（claim verification + QA 各 100 例），覆盖从网络数据收集到结构化分析与答案生成的全流程。",
+    "tags": ["SIGMOD 2026", "Data Retrieval", "Data Analysis", "Multi-Agent"],
+    "aliases": ["DRAMA", "Drama"]
+  },
+  {
+    "filename": "Efficient LLM Serving for Agentic WorkflowsA Data Systems Perspective.pdf",
+    "title": "Efficient LLM Serving for Agentic Workflows: A Data Systems Perspective",
+    "authors": [
+      "Noppanat Wadlom",
+      "Junyi Shen",
+      "Yao Lu"
+    ],
+    "summary": "从数据系统视角重审 agent 工作流 serving：把多步 LLM 调用建模为查询计划，将 LLM 调用作为一等算子，结合前瞻缓存与缓存感知调度复用 prompt/KV/工作流结果，实现最高 1.56× 加速。",
+    "tags": ["SIGMOD 2026", "LLM Serving", "Workflow Optimization", "Caching"],
+    "aliases": ["Helium"]
+  },
+  {
+    "filename": "TWIX Visual Template Inference for Data Extraction from Documents.pdf",
+    "title": "TWIX: Visual Template Inference for Data Extraction from Documents",
+    "authors": [
+      "Yiming Lin",
+      "Mawil Hasan",
+      "Rohan Kosalge",
+      "Alvin Cheung",
+      "Aditya G. Parameswaran"
+    ],
+    "summary": "从模板化文档推断潜在视觉模板再进行批量抽取的工具：利用字段位置模式推断字段、以 ILP 装配模板，并对齐行列/键值约束；模板确定后抽取阶段零 LLM 调用，兼顾复杂版式准确率与大规模成本。",
+    "tags": ["SIGMOD 2026", "Document Extraction", "Visual Template", "Zero-LLM Extraction"],
+    "aliases": ["TWIX"]
+  }
+]

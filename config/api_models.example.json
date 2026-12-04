@@ -1,0 +1,25 @@
+{
+  "models": {
+    "deepseek": {
+      "display_name": "DeepSeek",
+      "api_key": "REPLACE_WITH_DEEPSEEK_API_KEY",
+      "api_base": "https://api.deepseek.com/v1",
+      "model": "deepseek-v4-pro",
+      "vision": false,
+      "max_tokens": 16384,
+      "provider": "deepseek"
+    },
+    "qwen": {
+      "display_name": "Qwen",
+      "api_key": "REPLACE_WITH_DASHSCOPE_API_KEY",
+      "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "model": "qwen3.7-plus",
+      "vision": true,
+      "max_tokens": 65536,
+      "provider": "alibaba",
+      "extra_params": {
+        "enable_thinking": false
+      }
+    }
+  }
+}
