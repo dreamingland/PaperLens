@@ -34,6 +34,9 @@ Homepage = "https://github.com/AIChainRUC/PaperLens"
 Repository = "https://github.com/AIChainRUC/PaperLens"
 Issues = "https://github.com/AIChainRUC/PaperLens/issues"
 
+[tool.setuptools.packages.find]
+include = ["app*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

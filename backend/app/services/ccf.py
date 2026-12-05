@@ -29,7 +29,7 @@ _PAREN_RE = re.compile(r"\([^)]*\)?")
 _NUMBER_RE = re.compile(r"\b\d+(?:st|nd|rd|th)?\b")
 _NON_WORD_RE = re.compile(r"[^a-z0-9]+")
 
-_ALIAS_ACRONYMS = {"nips": "NeurIPS", "pvldb": "VLDB"}
+_ALIAS_ACRONYMS = {"nips": "NeurIPS", "pvldb": "VLDB", "kdd": "SIGKDD"}
 _FORCE_CONFERENCE = {"www": "WWW"}
 
 

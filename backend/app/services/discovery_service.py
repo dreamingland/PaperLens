@@ -437,7 +437,22 @@ def _venue_matches(venue_name: str, raw_venue: str | None) -> bool:
     if not raw_venue:
         return False
     raw = raw_venue.casefold()
-    return any(token in raw for token in _venue_tokens(venue_name))
+    for token in _venue_tokens(venue_name):
+        if not token:
+            continue
+        if " " in token:
+            # Full-name alias: reject when it is only a prefix of a longer,
+            # different name, e.g. ICSE's full name vs. SEKE's
+            # "... and Knowledge Engineering".
+            idx = raw.find(token)
+            if idx < 0:
+                continue
+            if re.match(r"^\s*(?:and\b|&)", raw[idx + len(token):]):
+                continue
+            return True
+        if token in raw:
+            return True
+    return False
 
 
 def _ensure_venue(conn: sqlite3.Connection, name: str, year: int) -> str:
