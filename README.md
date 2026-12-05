@@ -30,7 +30,7 @@ PaperLens 是一个**本地单用户**的文献调研 Web 应用，面向需要�
 ### 1. 克隆与安装
 
 ```powershell
-git clone https://github.com/AIChainRUC/PaperLens.git paperlens
+git clone https://github.com/MICROBLOCK-RUC-INFO/paperlens.git paperlens
 cd paperlens
 
 # 后端
@@ -189,7 +189,7 @@ Copyright (C) 2026 PaperLens contributors.
 PaperLens is a local-first, single-user literature workspace for reading and organizing papers. It ships **source code and documentation only** — no papers, PDFs, or user data.
 
 ```bash
-git clone https://github.com/AIChainRUC/PaperLens.git paperlens && cd paperlens
+git clone https://github.com/MICROBLOCK-RUC-INFO/paperlens.git paperlens && cd paperlens
 
 # Backend
 cd backend
