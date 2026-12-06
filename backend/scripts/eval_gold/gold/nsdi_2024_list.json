@@ -1,0 +1,210 @@
+{
+  "query_id": "nsdi_2024_list",
+  "provenance": "dblp-derived",
+  "needs_review": false,
+  "filter": "conf/nsdi 2024 全部（USENIX 链接无 doi.org DOI，金标以标题为准），按标题序 cap 50",
+  "derived_at": "2026-12-06",
+  "size": 50,
+  "items": [
+    {
+      "doi": null,
+      "title": "A High-Performance Design, Implementation, Deployment, and Evaluation of The Slim Fly Network."
+    },
+    {
+      "doi": null,
+      "title": "A System to Detect Forged-Origin BGP Hijacks."
+    },
+    {
+      "doi": null,
+      "title": "A large-scale deployment of DCTCP."
+    },
+    {
+      "doi": null,
+      "title": "ADR-X: ANN-Assisted Wireless Link Rate Adaptation for Compute-Constrained Embedded Gaming Devices."
+    },
+    {
+      "doi": null,
+      "title": "ARTEMIS: Adaptive Bitrate Ladder Optimization for Live Video Streaming."
+    },
+    {
+      "doi": null,
+      "title": "AUGUR: Practical Mobile Multipath Transport Service for Low Tail Latency in Real-Time Streaming."
+    },
+    {
+      "doi": null,
+      "title": "Accelerating Neural Recommendation Training with Embedding Scheduling."
+    },
+    {
+      "doi": null,
+      "title": "Accelerating Skewed Workloads With Performance Multipliers in the TurboDB Distributed Database."
+    },
+    {
+      "doi": null,
+      "title": "Alea-BFT: Practical Asynchronous Byzantine Fault Tolerance."
+    },
+    {
+      "doi": null,
+      "title": "Application-Level Service Assurance with 5G RAN Slicing."
+    },
+    {
+      "doi": null,
+      "title": "Approximate Caching for Efficiently Serving Text-to-Image Diffusion Models."
+    },
+    {
+      "doi": null,
+      "title": "AutoSketch: Automatic Sketch-Oriented Compiler for Query-driven Network Telemetry."
+    },
+    {
+      "doi": null,
+      "title": "Automatic Parallelization of Software Network Functions."
+    },
+    {
+      "doi": null,
+      "title": "Autothrottle: A Practical Bi-Level Approach to Resource Management for SLO-Targeted Microservices."
+    },
+    {
+      "doi": null,
+      "title": "BBQ: A Fast and Scalable Integer Priority Queue for Hardware Packet Scheduling."
+    },
+    {
+      "doi": null,
+      "title": "BFMSense: WiFi Sensing Using Beamforming Feedback Matrix."
+    },
+    {
+      "doi": null,
+      "title": "Brain-on-Switch: Towards Advanced Intelligent Network Data Plane via NN-Driven Traffic Analysis at Line-Speed."
+    },
+    {
+      "doi": null,
+      "title": "CAPA: An Architecture For Operating Cluster Networks With High Availability."
+    },
+    {
+      "doi": null,
+      "title": "CASSINI: Network-Aware Job Scheduling in Machine Learning Clusters."
+    },
+    {
+      "doi": null,
+      "title": "CHISEL: An optical slice of the wide-area network."
+    },
+    {
+      "doi": null,
+      "title": "Can't Be Late: Optimizing Spot Instance Savings under Deadlines."
+    },
+    {
+      "doi": null,
+      "title": "Catch Me If You Can: Laser Tethering with Highly Mobile Targets."
+    },
+    {
+      "doi": null,
+      "title": "Characterization of Large Language Model Development in the Datacenter."
+    },
+    {
+      "doi": null,
+      "title": "Cloud-LoRa: Enabling Cloud Radio Access LoRa Networks Using Reinforcement Learning Based Bandwidth-Adaptive Compression."
+    },
+    {
+      "doi": null,
+      "title": "Cloudcast: High-Throughput, Cost-Aware Overlay Multicast in the Cloud."
+    },
+    {
+      "doi": null,
+      "title": "Cloudy with a Chance of Cyberattacks: Dangling Resources Abuse on Cloud Platforms."
+    },
+    {
+      "doi": null,
+      "title": "Credence: Augmenting Datacenter Switch Buffer Sharing with ML Predictions."
+    },
+    {
+      "doi": null,
+      "title": "Crescent: Emulating Heterogeneous Production Network at Scale."
+    },
+    {
+      "doi": null,
+      "title": "Cyclops: A Nanomaterial-based, Battery-Free Intraocular Pressure (IOP) Monitoring System inside Contact Lens."
+    },
+    {
+      "doi": null,
+      "title": "DINT: Fast In-Kernel Distributed Transactions with eBPF."
+    },
+    {
+      "doi": null,
+      "title": "DISTMM: Accelerating Distributed Multimodal Model Training."
+    },
+    {
+      "doi": null,
+      "title": "Democratizing Direct-to-Cell Low Earth Orbit Satellite Networks."
+    },
+    {
+      "doi": null,
+      "title": "EPVerifier: Accelerating Update Storms Verification with Edge-Predicate."
+    },
+    {
+      "doi": null,
+      "title": "EdgeRIC: Empowering Real-time Intelligent Optimization and Control in NextG Cellular Networks."
+    },
+    {
+      "doi": null,
+      "title": "Efficient Exposure of Partial Failure Bugs in Distributed Systems with Inferred Abstract States."
+    },
+    {
+      "doi": null,
+      "title": "Empower Programmable Pipeline for Advanced Stateful Packet Processing."
+    },
+    {
+      "doi": null,
+      "title": "ExChain: Exception Dependency Analysis for Root Cause Diagnosis."
+    },
+    {
+      "doi": null,
+      "title": "Fast Vector Query Processing for Large Datasets Beyond GPU Memory with Reordered Pipelining."
+    },
+    {
+      "doi": null,
+      "title": "Finding Adversarial Inputs for Heuristics using Multi-level Optimization."
+    },
+    {
+      "doi": null,
+      "title": "Flow Scheduling with Imprecise Knowledge."
+    },
+    {
+      "doi": null,
+      "title": "GRACE: Loss-Resilient Real-Time Video through Neural Codecs."
+    },
+    {
+      "doi": null,
+      "title": "Gemino: Practical and Robust Neural Compression for Video Conferencing."
+    },
+    {
+      "doi": null,
+      "title": "Habitus: Boosting Mobile Immersive Content Delivery through Full-body Pose Tracking and Multipath Networking."
+    },
+    {
+      "doi": null,
+      "title": "Hairpin: Rethinking Packet Loss Recovery in Edge-based Interactive Video Streaming."
+    },
+    {
+      "doi": null,
+      "title": "Harmonic: Hardware-assisted RDMA Performance Isolation for Public Clouds."
+    },
+    {
+      "doi": null,
+      "title": "Harmony: A Congestion-free Datacenter Architecture."
+    },
+    {
+      "doi": null,
+      "title": "Harvesting Idle Memory for Application-managed Soft State with Midas."
+    },
+    {
+      "doi": null,
+      "title": "Horus: Granular In-Network Task Scheduler for Cloud Datacenters."
+    },
+    {
+      "doi": null,
+      "title": "Jolteon: Unleashing the Promise of Serverless for Serverless Workflows."
+    },
+    {
+      "doi": null,
+      "title": "Klonet: an Easy-to-Use and Scalable Platform for Computer Networks Education."
+    }
+  ]
+}

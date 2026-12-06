@@ -138,12 +138,15 @@ def start_pdf_fetch_job(paper_id: str, job_id: str) -> None:
 
 
 def _run_discovery(
-    job_id: str, query: str, history: list[dict[str, str]]
+    job_id: str,
+    query: str,
+    history: list[dict[str, str]],
+    mode: str = "balanced",
 ) -> None:
     from app.services.discovery_service import run_discovery_job
 
     try:
-        run_discovery_job(job_id, query, history)
+        run_discovery_job(job_id, query, history, mode)
     except Exception as exc:  # last-resort guard; service normally handles errors
         with db_session() as conn:
             update_job(
@@ -158,9 +161,9 @@ def _run_discovery(
 
 
 def start_discovery_job(
-    job_id: str, query: str, history: list[dict[str, str]]
+    job_id: str, query: str, history: list[dict[str, str]], mode: str = "balanced"
 ) -> None:
     """Run the literature discovery pipeline in a worker thread."""
-    task = asyncio.create_task(asyncio.to_thread(_run_discovery, job_id, query, history))
+    task = asyncio.create_task(asyncio.to_thread(_run_discovery, job_id, query, history, mode))
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)

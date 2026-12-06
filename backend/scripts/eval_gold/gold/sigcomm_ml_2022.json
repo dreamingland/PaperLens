@@ -1,0 +1,74 @@
+{
+  "query_id": "sigcomm_ml_2022",
+  "provenance": "dblp-derived",
+  "needs_review": false,
+  "filter": "conf/sigcomm 2022-2023，标题含 learning/neural",
+  "derived_at": "2026-12-06",
+  "size": 16,
+  "items": [
+    {
+      "doi": "10.1145/3603269.3604863",
+      "title": "Darwin: Flexible Learning-based CDN Caching."
+    },
+    {
+      "doi": "10.1145/3609395.3610600",
+      "title": "Learning-based Homography Matrix Optimization for Dual-fisheye Video Stitching."
+    },
+    {
+      "doi": "10.1145/3603269.3604836",
+      "title": "Lightwave Fabrics: At-Scale Optical Circuit Switching for Datacenter and Machine Learning Systems."
+    },
+    {
+      "doi": "10.1145/3609395.3610593",
+      "title": "Mobile Volumetric Video Streaming System through Implicit Neural Representation."
+    },
+    {
+      "doi": "10.1145/3603269.3610855",
+      "title": "Poster: Continual Network Learning."
+    },
+    {
+      "doi": "10.1145/3603269.3610837",
+      "title": "Poster: Learning distributions to detect anomalies using all the network traffic."
+    },
+    {
+      "doi": "10.1145/3607504.3609291",
+      "title": "QCMP: Load Balancing via In-Network Reinforcement Learning."
+    },
+    {
+      "doi": "10.1145/3603269.3604857",
+      "title": "Teal: Learning-Accelerated Optimization of WAN Traffic Engineering."
+    },
+    {
+      "doi": "10.1145/3538393.3544938",
+      "title": "An instance-based deep transfer learning approach for resource-constrained environments."
+    },
+    {
+      "doi": "10.1145/3538401.3546598",
+      "title": "Application-specific, dynamic reservation of 5G compute and network resources by using reinforcement learning."
+    },
+    {
+      "doi": "10.1145/3544216.3544243",
+      "title": "Genet: automatic curriculum generation for learning adaptation in networking."
+    },
+    {
+      "doi": "10.1145/3544216.3544268",
+      "title": "IXP scrubber: learning from blackholing traffic for ML-driven DDoS detection at scale."
+    },
+    {
+      "doi": "10.1145/3544216.3544229",
+      "title": "LiteFlow: towards high-performance adaptive neural networks for kernel datapath."
+    },
+    {
+      "doi": "10.1145/3544216.3544224",
+      "title": "Multi-resource interleaving for deep learning training."
+    },
+    {
+      "doi": "10.1145/3544216.3544218",
+      "title": "NeuroScaler: neural video enhancement at scale."
+    },
+    {
+      "doi": "10.1145/3538393.3544934",
+      "title": "On the prediction of air quality within vehicles using outdoor air pollution: sensors and machine learning algorithms."
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "generated_at": "2026-12-06",
+  "note": "15 条跨领域查询形态矩阵（设计 §15）。gold/<id>.json 为对应金标；provenance=dblp-derived 的金标由本地 DBLP 索引按 venue×年份（权威骨架）+标题过滤自动派生；provenance=dblp-fts 的金标是全文检索的临时近似（bm25 取头，非人工核对），needs_review=true 需人工删改后方可作为正式基线。",
+  "queries": [
+    {
+      "id": "icse_anomaly_2025",
+      "text": "从 ICSE 2025 找异常检测相关论文",
+      "shape": "单 venue+主题",
+      "gold_filter": "conf/icse 2025，排除 Companion 卷，标题含 anomal/fault/failure/defect"
+    },
+    {
+      "id": "sigmod_vldb_queryopt_2024",
+      "text": "从 SIGMOD 2023 到 2024 和 VLDB 2023 到 2024 找查询优化相关论文",
+      "shape": "多 venue+主题",
+      "gold_filter": "conf/sigmod + conf/vldb 2023-2024，标题含 optim/join/cardinality"
+    },
+    {
+      "id": "csur_agent_survey",
+      "text": "帮我找几篇大模型智能体方向的综述（2024 年以来）",
+      "shape": "只给主题（综述）",
+      "gold_filter": "journals/csur 2024+，标题含 agent/LLM/language model（综述锚定 ACM Computing Surveys）"
+    },
+    {
+      "id": "ton_congestion_since_2021",
+      "text": "从 IEEE/ACM Transactions on Networking 找 2021 年以来的拥塞控制论文",
+      "shape": "期刊（注册表外→降级 B 路径）",
+      "gold_filter": "journals/ton 2021-2024，标题含 congestion"
+    },
+    {
+      "id": "conext_measurement_2021",
+      "text": "从 CoNEXT 找 2021 年以来网络测量与流量分析方向的论文",
+      "shape": "非 CCF venue（注册表外→降级 B 路径）",
+      "gold_filter": "conf/conext 2021-2023，标题含 measur/traffic"
+    },
+    {
+      "id": "rankfield_db_a_since_2024",
+      "text": "2024 年以来 CCF-A 数据库方向的查询优化论文",
+      "shape": "B′（只给 CCF 等级/领域）",
+      "expect_note": "当前 bootstrap 注册表尚无 rank/field 数据（待 build_venue_registry 重跑），预期展示为 0——本条先记录缺口，全量注册表落地后复测",
+      "gold_filter": "conf/sigmod+icde+vldb 2024+，标题含 optim（代理金标，cap 50）"
+    },
+    {
+      "id": "fl_privacy_since_2023",
+      "text": "2023 年以来联邦学习隐私保护方向的论文",
+      "shape": "只给主题+年份区间",
+      "gold_provenance": "dblp-fts bm25 取头（临时近似，需人工核对）",
+      "gold_filter": "全库 FTS federated+privacy，year>=2023，bm25 top-40"
+    },
+    {
+      "id": "gnn_before_2020",
+      "text": "2020 之前的图神经网络代表性论文",
+      "shape": "只给主题+年份反向",
+      "gold_provenance": "dblp-fts bm25 取头 + 4 篇人工补经典（needs_review）",
+      "gold_filter": "FTS graph+neural，2016-2019，bm25 top-36"
+    },
+    {
+      "id": "nsdi_2024_list",
+      "text": "列出 NSDI 2024 的所有论文",
+      "shape": "无主题列出（Regime A·无主题）",
+      "gold_filter": "conf/nsdi 2024 全部（USENIX 链接无 doi.org DOI，金标以标题为准），按标题序 cap 50"
+    },
+    {
+      "id": "infocom_2026_agent",
+      "text": "从 INFOCOM 2026 找核心内容采用智能体技术的工作",
+      "shape": "单 venue+约束（constraints）+当前年",
+      "expect_note": "当前年 DBLP 收录不全（会写 warning），金标随之偏小",
+      "gold_filter": "conf/infocom 2026，标题含 agent/LLM/language model，按标题序 cap 30"
+    },
+    {
+      "id": "osdi_sosp_memory_2024",
+      "text": "从 OSDI 2024 和 SOSP 2024 找内存管理相关论文",
+      "shape": "多 venue+主题（USENIX/SOSP，DOI 少）",
+      "gold_filter": "conf/osdi+conf/sosp 2024，标题含 memory"
+    },
+    {
+      "id": "sigmod_queryproc_2024",
+      "text": "从 SIGMOD 2024 找查询处理与执行相关论文",
+      "shape": "歧义缩写（SIGMOD Record 不得误解析）",
+      "gold_filter": "conf/sigmod 2024，标题含 query/optim/join/execut"
+    },
+    {
+      "id": "agent_db_since_2024",
+      "text": "2024 年以来 LLM 智能体与数据库系统结合的代表性论文",
+      "shape": "只给主题+年份区间",
+      "gold_provenance": "dblp-fts bm25 取头（临时近似，需人工核对）",
+      "gold_filter": "全库 FTS LLM+database，year>=2024，bm25 top-30"
+    },
+    {
+      "id": "corr_inference_2025",
+      "text": "2025 年 LLM 推理加速方向的 arXiv 预印本",
+      "shape": "arXiv 预印本",
+      "gold_provenance": "dblp-fts bm25 取头（临时近似，需人工核对）",
+      "gold_filter": "journals/corr 2025，FTS LLM+inference，bm25 top-40"
+    },
+    {
+      "id": "sigcomm_ml_2022",
+      "text": "从 SIGCOMM 2022 到 2023 找机器学习驱动的网络系统论文",
+      "shape": "单 venue+年份区间+主题",
+      "gold_filter": "conf/sigcomm 2022-2023，标题含 learning/neural"
+    }
+  ]
+}

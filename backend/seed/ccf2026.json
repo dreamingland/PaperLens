@@ -753,7 +753,7 @@
     },
     {
       "abbr": "TON",
-      "full": "IEEE Transactions on Networking （原IEEE/ACM Transactions on Networking）",
+      "full": "IEEE/ACM Transactions on Networking",
       "rank": "A",
       "field": "network",
       "kind": "journal"

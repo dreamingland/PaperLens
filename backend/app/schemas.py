@@ -44,6 +44,8 @@ class DiscoveryHistoryMessage(BaseModel):
 class DiscoverySearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     history: list[DiscoveryHistoryMessage] = Field(default_factory=list, max_length=10)
+    # 2c（§10）：快速/均衡/深入；仅影响 Regime B 的 agent 循环与时间预算。
+    mode: Literal["quick", "balanced", "deep"] = "balanced"
 
 
 class DiscoveryImportItem(BaseModel):
@@ -69,3 +71,16 @@ class DiscoveryImportRequest(BaseModel):
     relevance: Literal["core", "boundary", "demo"] = "core"
     query: str | None = Field(default=None, max_length=2000)
     job_id: str | None = Field(default=None, max_length=64)
+
+
+class DiscoveryFeedbackItem(BaseModel):
+    # §6.5：候选条目上的人工反馈。title 用于 few-shot 展示与 title 归一兜底键。
+    title: str = Field(min_length=1, max_length=600)
+    action: Literal["relevant", "not_relevant", "ignored"]
+    doi: str | None = Field(default=None, max_length=200)
+    arxiv_id: str | None = Field(default=None, max_length=64)
+
+
+class DiscoveryFeedbackRequest(BaseModel):
+    job_id: str | None = Field(default=None, max_length=64)
+    items: list[DiscoveryFeedbackItem] = Field(min_length=1, max_length=50)

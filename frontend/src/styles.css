@@ -1398,6 +1398,26 @@ a {
   font-size: 12.5px;
 }
 
+.discovery-dblp {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-alt);
+}
+
+.discovery-dblp-meta {
+  color: var(--muted);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .discovery-plan {
   display: flex;
   flex-wrap: wrap;
@@ -1440,6 +1460,105 @@ a {
   color: var(--rust);
 }
 
+.discovery-chip {
+  cursor: pointer;
+}
+
+.discovery-chip:hover {
+  filter: brightness(0.95);
+}
+
+.discovery-funnel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+.discovery-funnel-arrow {
+  margin: 0 6px;
+  color: var(--faint);
+}
+
+.discovery-funnel-budget {
+  margin-left: 10px;
+  color: var(--rust);
+}
+
+.discovery-trace {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--faint);
+}
+
+.discovery-trace summary {
+  cursor: pointer;
+  user-select: none;
+}
+
+.discovery-trace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #faf9f6;
+}
+
+.discovery-trace-step {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.discovery-trace-step.is-budget {
+  color: var(--rust);
+}
+
+.discovery-trace-no {
+  min-width: 16px;
+  text-align: right;
+  color: var(--faint);
+}
+
+.discovery-trace-action {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.discovery-trace-detail {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.discovery-trace-meta {
+  white-space: nowrap;
+  color: var(--faint);
+}
+
+.discovery-mode-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.discovery-mode-label {
+  color: var(--faint);
+  font-size: 12px;
+}
+
+.discovery-mode-hint {
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
 .discovery-candidates {
   display: flex;
   flex-direction: column;
@@ -1454,6 +1573,45 @@ a {
 .discovery-candidate.is-disabled {
   opacity: 0.62;
   cursor: default;
+}
+
+/* §17-10 反馈重排：候选条目上的有用/不相关 */
+.discovery-feedback {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.feedback-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--faint);
+  font-size: 11.5px;
+  line-height: 18px;
+  cursor: pointer;
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.feedback-btn:hover {
+  color: var(--ink);
+  border-color: var(--faint);
+}
+
+.feedback-btn.is-active.is-positive {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.feedback-btn.is-active.is-negative {
+  color: #d4380d;
+  border-color: #d4380d;
 }
 
 .discovery-candidate.is-disabled:hover {
@@ -1473,6 +1631,41 @@ a {
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* CCF 等级徽标（搜索结果候选头部）：A 红 / B 橙 / C 蓝 / 其它 灰 */
+.discovery-ccf-tag {
+  margin-inline-start: 0;
+  margin-inline-end: 6px;
+  font-size: 11px;
+  line-height: 18px;
+  padding: 0 6px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.discovery-ccf-tag.ccf-a {
+  color: #cf1322;
+  background: #fff1f0;
+  border-color: #ffa39e;
+}
+
+.discovery-ccf-tag.ccf-b {
+  color: #d46b08;
+  background: #fff7e6;
+  border-color: #ffd591;
+}
+
+.discovery-ccf-tag.ccf-c {
+  color: #0958d9;
+  background: #e6f4ff;
+  border-color: #91caff;
+}
+
+.discovery-ccf-tag.ccf-none {
+  color: var(--muted);
+  background: var(--surface-2, #fafafa);
+  border-color: var(--border, #d9d9d9);
 }
 
 .discovery-reason {

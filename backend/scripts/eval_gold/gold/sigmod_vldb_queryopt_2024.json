@@ -1,0 +1,46 @@
+{
+  "query_id": "sigmod_vldb_queryopt_2024",
+  "provenance": "dblp-derived",
+  "needs_review": false,
+  "filter": "conf/sigmod + conf/vldb 2023-2024，标题含 optim/join/cardinality",
+  "derived_at": "2026-12-06",
+  "size": 9,
+  "items": [
+    {
+      "doi": "10.1145/3687998.3717045",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'Grafite: Taming Adversarial Queries with Optimal Range Filters'."
+    },
+    {
+      "doi": "10.1145/3687998.3717047",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'NOCAP: Near-Optimal Correlation-Aware Partitioning Joins'."
+    },
+    {
+      "doi": "10.1145/3687998.3717041",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'Optimizing Distributed Protocols with Query Rewrites'."
+    },
+    {
+      "doi": "10.1145/3687998.3717035",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'PECJ: Stream Window Join on Disorder Data Streams with Proactive Error Compensation'."
+    },
+    {
+      "doi": "10.1145/3687998.3717050",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'PreVision: An Out-of-Core Matrix Computation System with Optimal Buffer Replacement'."
+    },
+    {
+      "doi": null,
+      "title": "Considering Distributed Processing in the Query Optimizer."
+    },
+    {
+      "doi": null,
+      "title": "Efficient Ranked Access over Joins."
+    },
+    {
+      "doi": null,
+      "title": "Optimizing Cloud Data Lakes Queries."
+    },
+    {
+      "doi": null,
+      "title": "Query Optimization for Inference-Based Graph Databases."
+    }
+  ]
+}

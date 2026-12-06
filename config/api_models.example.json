@@ -9,6 +9,15 @@
       "max_tokens": 16384,
       "provider": "deepseek"
     },
+    "flash": {
+      "display_name": "Flash（子查询/分桶等轻任务用）",
+      "api_key": "REPLACE_WITH_CHEAP_MODEL_API_KEY",
+      "api_base": "https://api.deepseek.com/v1",
+      "model": "deepseek-chat",
+      "vision": false,
+      "max_tokens": 4096,
+      "provider": "deepseek"
+    },
     "qwen": {
       "display_name": "Qwen",
       "api_key": "REPLACE_WITH_DASHSCOPE_API_KEY",

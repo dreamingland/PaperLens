@@ -1,0 +1,130 @@
+{
+  "query_id": "infocom_2026_agent",
+  "provenance": "dblp-derived",
+  "needs_review": false,
+  "filter": "conf/infocom 2026，标题含 agent/LLM/language model，按标题序 cap 30",
+  "derived_at": "2026-12-06",
+  "size": 30,
+  "items": [
+    {
+      "doi": "10.1109/infocom59046.2026.11571517",
+      "title": "3D-INA: An Exploration of Integrating In-Network Aggregation into 3D Parallelism for LLM Training."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571548",
+      "title": "A Cloud-Edge Collaborative System for Efficient LLM Fine-Tuning with Backbone Activation Caching."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571521",
+      "title": "A Novel Hat-Shaped Device-Cloud Collaborative Inference Framework for Large Language Models."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571256",
+      "title": "A Self-updating Checkpointing and Fast Failure Recovery System for Distributed LLM Training."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571176",
+      "title": "ARI-LLM: Autoregressive Imputation for Network Traffic Matrix via Large Language Models."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571650",
+      "title": "Accelerating Multi-modal LLM Training with Adaptive Model Placement and Parallelization."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571620",
+      "title": "Aggregate Local, Sync Global: A Hierarchical Approach to Efficient Geo-Distributed LLM Training."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571762",
+      "title": "An LLM-Guided Fuzzing of Proprietary Industrial Communication Protocols with Context Knowledge."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571463",
+      "title": "BROS: Efficient LLM Serving on Hybrid Real-time and Best-effort Requests."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571514",
+      "title": "Balancing Information Accuracy and Response Timeliness in Networked LLMs."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571638",
+      "title": "BiPlane: Toward A Behavior-Aware Cross-Layer Interconnect Architecture for LLM Training."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571388",
+      "title": "CoSine: Enhancing LLM Serving via Collaborative and Decoupled Speculative Inference."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571341",
+      "title": "Compass: Dissecting Communication and Computation Operators for Efficient LLM Training."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571375",
+      "title": "Contract-based Agentic Intent Framework for Network Slicing in O-RAN."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571743",
+      "title": "Decentralized Autonomous Identity Architecture for Agent-Oriented Data Spaces."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571497",
+      "title": "Decoupling information exploration and explanation for personalized recommendation with LLMs."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571680",
+      "title": "EdgeSpec: Distributed Speculative Decoding for Large Language Models at Edge."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571450",
+      "title": "Enabling Memory-Disaggregated Cloud Infrastructure for LLMs: An Adaptive CXL-based KV Cache Scheduling Approach."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571366",
+      "title": "FASST-LLM: Implementing Service Scanning Tools Automatically with LLM."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571275",
+      "title": "Fed-RAFT: Enabling Robust Dynamic Clustering in Non-Stationary Federated LLM Fine-Tuning via Asymmetric Fusion."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571368",
+      "title": "FedDynMask: Efficient Federated Fine-Tuning for Edge LLMs via Dynamic Sparse Masking."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571261",
+      "title": "FedKRSO: Communication and Memory Efficient Federated Fine-Tuning of Large Language Models."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11680069",
+      "title": "Federated Self-Evolving Embodied AI Agents."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571280",
+      "title": "FlexInfer: A Multi-Agent Reinforcement Learning Approach for Device-Edge-Cloud Collaborative Inference."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571651",
+      "title": "GenSched: Phase-Aware Generative Scheduling for LLM Inference in Heterogeneous Edge Networks."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571537",
+      "title": "Global Convergence for Multi-agent Reinforcement Learning in Unreliable Communication Networks."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571536",
+      "title": "HALO: Semantic-Aware Distributed LLM Inference in Lossy Edge Network."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571466",
+      "title": "Heterogeneous Device Cluster-Aware Deployment Optimization for LLM Joint Training."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571301",
+      "title": "KAT: Knowledge-Context Augmentation for Evolving LLM-Based Telecom Troubleshooting."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571297",
+      "title": "LRAF: LLM-Assisted Risk-Attribute Framework for Phishing Email Detection."
+    }
+  ]
+}

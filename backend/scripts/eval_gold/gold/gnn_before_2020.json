@@ -1,0 +1,170 @@
+{
+  "query_id": "gnn_before_2020",
+  "provenance": "dblp-fts",
+  "needs_review": true,
+  "filter": "FTS graph+neural，2016-2019，bm25 top-36",
+  "derived_at": "2026-12-06",
+  "size": 40,
+  "items": [
+    {
+      "doi": "10.1145/3159652.3159731",
+      "title": "Neural Graph Learning: Training Neural Networks Using Graphs."
+    },
+    {
+      "doi": "10.48550/arxiv.1703.04818",
+      "title": "Neural Graph Machines: Learning Neural Networks Using Graphs."
+    },
+    {
+      "doi": "10.48550/arxiv.1902.10042",
+      "title": "Graph Neural Processes: Towards Bayesian Graph Neural Networks."
+    },
+    {
+      "doi": null,
+      "title": "Graph Neural Tangent Kernel: Fusing Graph Neural Networks with Graph Kernels."
+    },
+    {
+      "doi": "10.48550/arxiv.1905.13192",
+      "title": "Graph Neural Tangent Kernel: Fusing Graph Neural Networks with Graph Kernels."
+    },
+    {
+      "doi": "10.1145/3331184.3331267",
+      "title": "Neural Graph Collaborative Filtering."
+    },
+    {
+      "doi": "10.1109/icassp.2019.8682975",
+      "title": "Aggregation Graph Neural Networks."
+    },
+    {
+      "doi": "10.1109/ieeeconf44664.2019.9048767",
+      "title": "Convolutional Graph Neural Networks."
+    },
+    {
+      "doi": "10.1145/3292500.3330961",
+      "title": "Heterogeneous Graph Neural Network."
+    },
+    {
+      "doi": null,
+      "title": "Hyperbolic Graph Neural Networks."
+    },
+    {
+      "doi": null,
+      "title": "Graph Wavelet Neural Network."
+    },
+    {
+      "doi": null,
+      "title": "Capsule Graph Neural Network."
+    },
+    {
+      "doi": null,
+      "title": "Graph Convolutional Neural Network."
+    },
+    {
+      "doi": "10.48550/arxiv.1810.10627",
+      "title": "Dynamic Graph Neural Networks."
+    },
+    {
+      "doi": "10.48550/arxiv.1801.02901",
+      "title": "Convexification of Neural Graph."
+    },
+    {
+      "doi": "10.48550/arxiv.1912.00967",
+      "title": "Continuous Graph Neural Networks."
+    },
+    {
+      "doi": "10.48550/arxiv.1910.12892",
+      "title": "Hyperbolic Graph Neural Networks."
+    },
+    {
+      "doi": "10.48550/arxiv.1906.00554",
+      "title": "Factor Graph Neural Network."
+    },
+    {
+      "doi": "10.48550/arxiv.1904.07785",
+      "title": "Graph Wavelet Neural Network."
+    },
+    {
+      "doi": "10.48550/arxiv.1909.12264",
+      "title": "Quantum Graph Neural Networks."
+    },
+    {
+      "doi": "10.48550/arxiv.1905.08108",
+      "title": "Neural Graph Collaborative Filtering."
+    },
+    {
+      "doi": "10.18653/v1/p19-1237",
+      "title": "Graph-based Dependency Parsing with Graph Neural Networks."
+    },
+    {
+      "doi": "10.1109/tfuzz.2016.2586962",
+      "title": "Graph Matching Using Hierarchical Fuzzy Graph Neural Networks."
+    },
+    {
+      "doi": "10.48550/arxiv.1808.05689",
+      "title": "Graph Edit Distance Computation via Graph Neural Networks."
+    },
+    {
+      "doi": "10.48550/arxiv.1906.03707",
+      "title": "Redundancy-Free Computation Graphs for Graph Neural Networks."
+    },
+    {
+      "doi": "10.1609/aaai.v32i1.11691",
+      "title": "Adaptive Graph Convolutional Neural Networks."
+    },
+    {
+      "doi": null,
+      "title": "Position-aware Graph Neural Networks."
+    },
+    {
+      "doi": null,
+      "title": "GMNN: Graph Markov Neural Networks."
+    },
+    {
+      "doi": "10.24963/ijcai.2019/748",
+      "title": "Graph-based Neural Sentence Ordering."
+    },
+    {
+      "doi": null,
+      "title": "Variational Graph Recurrent Neural Networks."
+    },
+    {
+      "doi": null,
+      "title": "Hyperbolic Graph Convolutional Neural Networks."
+    },
+    {
+      "doi": null,
+      "title": "SplineNets: Continuous Neural Decision Graphs."
+    },
+    {
+      "doi": "10.1007/978-3-030-01418-6_3",
+      "title": "Kernel Graph Convolutional Neural Networks."
+    },
+    {
+      "doi": "10.48550/arxiv.1511.05493",
+      "title": "Gated Graph Sequence Neural Networks."
+    },
+    {
+      "doi": "10.48550/arxiv.1905.12265",
+      "title": "Pre-training Graph Neural Networks."
+    },
+    {
+      "doi": "10.48550/arxiv.1907.06051",
+      "title": "k-hop Graph Neural Networks."
+    },
+    {
+      "doi": null,
+      "title": "Semi-Supervised Classification with Graph Convolutional Networks"
+    },
+    {
+      "doi": null,
+      "title": "Inductive Representation Learning on Large Graphs"
+    },
+    {
+      "doi": null,
+      "title": "Graph Attention Networks"
+    },
+    {
+      "doi": null,
+      "title": "Representation Learning on Graphs with Jumping Knowledge Networks"
+    }
+  ]
+}

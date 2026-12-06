@@ -1,8 +1,9 @@
 """Runtime paths and model configuration.
 
-Secrets live only in ``paperlens/config/api_models.json`` (created from
-``api_models.example.json``) or in environment variables. None of them are ever
-returned by the API.
+Secrets live only in ``paperlens/config/*.json`` files (``api_models.json``
+for model providers, ``api_keys.json`` for literature-discovery sources; each
+created from the matching ``*.example.json``). Key values are never read from
+environment variables and never returned by the API.
 """
 
 from __future__ import annotations
@@ -29,6 +30,77 @@ BACKUPS_DIR = DATA_DIR / "backups"
 SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
 SEED_SIGMOD_PATH = BACKEND_DIR / "seed" / "sigmod2026.json"
 CCF_CATALOG_PATH = BACKEND_DIR / "seed" / "ccf2026.json"
+# Venue registry for discovery (docs/DESIGN_DISCOVERY.md §6.1): the committed
+# bootstrap/catalog plus an optional user extension (config/*.local.json is
+# gitignored and may be absent).
+VENUE_REGISTRY_PATH = BACKEND_DIR / "seed" / "venues.json"
+VENUE_LOCAL_PATH = Path(
+    os.environ.get(
+        "PAPERLENS_VENUE_LOCAL", PROJECT_DIR / "config" / "venues.local.json"
+    )
+)
+
+def _env_int(name: str, default: int) -> int:
+    try:
+        return int(os.environ.get(name, "").strip() or default)
+    except ValueError:
+        return default
+
+
+# DBLP local index (docs/DESIGN_DISCOVERY.md §6.2): built from the official
+# dump — the only DBLP route that is not behind Anubis. The index lives in the
+# cache dir; the downloaded dump is deleted after a successful build. Default
+# scope is ``all`` (GBs, still one machine-friendly sqlite file): the venue
+# registry itself is generated from the index, so filtering by registry keys
+# first would be circular, and Regime B gets full-dump title search for free.
+# ``catalog`` prunes to the registry's venue keys (tens of MB).
+DBLP_DUMP_URL = (
+    os.environ.get("PAPERLENS_DBLP_DUMP_URL", "").strip()
+    or "https://dblp.org/xml/dblp.xml.gz"
+)
+DBLP_MAX_AGE_DAYS = _env_int("PAPERLENS_DBLP_MAX_AGE_DAYS", 30)
+# First start (or an index older than MAX_AGE_DAYS): fetch the dump and build
+# in a background process while discovery serves without DBLP. Set 0 to
+# disable (tests set this).
+DBLP_AUTO_REFRESH = (
+    os.environ.get("PAPERLENS_DBLP_AUTO_REFRESH", "").strip().lower()
+    not in {"0", "false", "no"}
+)
+DBLP_INDEX_SCOPE = (
+    os.environ.get("PAPERLENS_DBLP_INDEX_SCOPE", "").strip() or "all"
+)
+DBLP_DUMP_PATH = DATA_DIR / "tmp" / "dblp.xml.gz"
+DBLP_INDEX_PATH = CACHE_DIR / "dblp" / "index.sqlite"
+
+# Discovery pipeline (docs/DESIGN_DISCOVERY.md §8.3): "v2" adds the DBLP
+# enumerate skeleton, the enrichment cascade and the batched Selector; "legacy"
+# keeps the phase-0 source set without enrichment.
+DISCOVERY_PIPELINE = (
+    os.environ.get("PAPERLENS_DISCOVERY_PIPELINE", "").strip().lower() or "v2"
+)
+# Wall-clock budget per search job (§13, 均衡模式): a stage that cannot finish
+# inside the remaining time is skipped and recorded in result.funnel.
+DISCOVERY_DEADLINE_SECONDS = _env_int("PAPERLENS_DISCOVERY_DEADLINE_SECONDS", 120)
+# Optional override of the per-mode Selector rerank cap (quick/balanced 40,
+# deep 80; docs §12). 0 keeps the per-mode caps.
+DISCOVERY_TOPN = _env_int("PAPERLENS_DISCOVERY_TOPN", 0)
+# paper_enrich_cache TTL (§6.4).
+ENRICH_CACHE_TTL_DAYS = _env_int("PAPERLENS_ENRICH_CACHE_TTL_DAYS", 30)
+# Flash bucketing before the Selector (§14.7-B): the api_models.json provider
+# key of a cheap model (e.g. the flash entry). Empty = no bucketing, every
+# candidate goes to the Selector as before.
+BUCKET_PROVIDER = os.environ.get("PAPERLENS_BUCKET_PROVIDER", "").strip()
+# Crawler/Follow-Up sub-query model (§8.4/§14.6): the api_models.json provider
+# key of a cheap model. Defaults to the flash entry; if that provider is not
+# configured the agent loop silently falls back to the single-query flow.
+CRAWLER_PROVIDER = os.environ.get("PAPERLENS_CRAWLER_PROVIDER", "flash").strip() or "flash"
+# Selector few-shot examples from the discovery_feedback table (§17-10):
+# the most recent N relevant/not_relevant rows. 0 disables the feature;
+# invalid values fall back to the default rather than raising at import.
+try:
+    FEEDBACK_FEWSHOT = max(0, int(os.environ.get("PAPERLENS_FEEDBACK_FEWSHOT", "12").strip() or "12"))
+except ValueError:
+    FEEDBACK_FEWSHOT = 12
 
 SURVEY_PATH = Path(
     os.environ.get(
@@ -48,16 +120,36 @@ MODEL_CONFIG_PATH = Path(
 MAX_PDF_BYTES = 100 * 1024 * 1024
 PDF_TITLE_MATCH_THRESHOLD = 0.45
 
-# Optional contact address for polite open-access APIs (OpenAlex / Unpaywall).
-# Without it Unpaywall is skipped and OpenAlex uses its anonymous pool.
-CONTACT_EMAIL = os.environ.get("PAPERLENS_CONTACT_EMAIL", "").strip()
+# Optional API keys / contact address for literature discovery sources (§12):
+# read ONLY from config/api_keys.json (create from api_keys.example.json),
+# never from the environment. Keys: ``openalex`` / ``semantic_scholar``;
+# ``contact_email`` opts into the polite pools (OpenAlex / Crossref mailto;
+# Unpaywall requires it). Anonymous OpenAlex gets a small daily per-IP
+# budget; anonymous S2 is rate-limited. A missing file/entry or empty
+# string -> anonymous / no contact address.
+SEARCH_API_KEYS_PATH = PROJECT_DIR / "config" / "api_keys.json"
 
-# Optional API keys for literature discovery sources.
-# Anonymous OpenAlex gets a small daily per-IP budget; anonymous S2 is rate-limited.
-OPENALEX_API_KEY = os.environ.get("PAPERLENS_OPENALEX_API_KEY", "").strip()
-SEMANTIC_SCHOLAR_API_KEY = os.environ.get(
-    "PAPERLENS_SEMANTIC_SCHOLAR_API_KEY", ""
-).strip()
+
+def _load_search_api_keys(path: Path = SEARCH_API_KEYS_PATH) -> dict[str, str]:
+    """Best-effort read of the key file; any problem -> {} (all anonymous)."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {
+        str(key).strip(): str(value).strip()
+        for key, value in data.items()
+        if isinstance(value, str) and value.strip()
+    }
+
+
+_SEARCH_API_KEYS = _load_search_api_keys()
+OPENALEX_API_KEY = _SEARCH_API_KEYS.get("openalex", "")
+SEMANTIC_SCHOLAR_API_KEY = _SEARCH_API_KEYS.get("semantic_scholar", "")
+# Polite-pool contact address (OpenAlex / Crossref mailto; Unpaywall requires it).
+CONTACT_EMAIL = _SEARCH_API_KEYS.get("contact_email", "")
 
 ALLOWED_ORIGINS = [
     "http://127.0.0.1:5173",

@@ -1,0 +1,210 @@
+{
+  "query_id": "csur_agent_survey",
+  "provenance": "dblp-derived",
+  "needs_review": false,
+  "filter": "journals/csur 2024+，标题含 agent/LLM/language model（综述锚定 ACM Computing Surveys）",
+  "derived_at": "2026-12-06",
+  "size": 50,
+  "items": [
+    {
+      "doi": "10.1145/3837083",
+      "title": "A Comparative Survey of Security Risks in AI Systems: From LLMs to AI Agents and Embodied Agents."
+    },
+    {
+      "doi": "10.1145/3819816",
+      "title": "A Comprehensive Survey of Compression Algorithms for Language Models."
+    },
+    {
+      "doi": "10.1145/3773076",
+      "title": "A Comprehensive Survey on Transformer-Based Machine Translation: Identifying Research Gaps and Solutions for Large Language Models."
+    },
+    {
+      "doi": "10.1145/3822503",
+      "title": "A Survey of AI for Materials Science: Foundation Models, LLM Agents, Datasets, and Tools."
+    },
+    {
+      "doi": "10.1145/3746635",
+      "title": "A Survey of AIOps in the Era of Large Language Models."
+    },
+    {
+      "doi": "10.1145/3774628",
+      "title": "A Survey of Adaptation of Large Language Models to Idea and Hypothesis Generation: Downstream Task Adaptation, Knowledge Distillation Approaches and Challenges."
+    },
+    {
+      "doi": "10.1145/3832753",
+      "title": "A Survey of Commonsense Reasoning in LLMs."
+    },
+    {
+      "doi": "10.1145/3737873",
+      "title": "A Survey on Employing Large Language Models for Text-to-SQL Tasks."
+    },
+    {
+      "doi": "10.1145/3773279",
+      "title": "A Survey on Human Preference Learning for Aligning Large Language Models."
+    },
+    {
+      "doi": "10.1145/3786333",
+      "title": "A Survey on Large Language Models for Mathematical Reasoning."
+    },
+    {
+      "doi": "10.1145/3771090",
+      "title": "A Survey on Recent Advances in LLM-Based Multi-turn Dialogue Systems."
+    },
+    {
+      "doi": "10.1145/3805774",
+      "title": "A Survey on Retrieval-Augmented Text Generation for Large Language Models."
+    },
+    {
+      "doi": "10.1145/3744238",
+      "title": "A Survey on Uncertainty Quantification of Large Language Models: Taxonomy, Open Research Challenges, and Future Directions."
+    },
+    {
+      "doi": "10.1145/3789261",
+      "title": "A Survey on the Optimization of Large Language Model-based Agents."
+    },
+    {
+      "doi": "10.1145/3769070",
+      "title": "A Survey on the Use of Agent-Based Modeling and Simulation for the Vehicle Routing Problem."
+    },
+    {
+      "doi": "10.1145/3787585",
+      "title": "A Systematic Survey on Large Language Models for Algorithm Design."
+    },
+    {
+      "doi": "10.1145/3809164",
+      "title": "Agentic AI in Healthcare: Opportunities, Challenges, and Future Directions."
+    },
+    {
+      "doi": "10.1145/3774897",
+      "title": "Auditing the Shadows: A Review of Methods to Detect Shared Training Data in Large Language Models."
+    },
+    {
+      "doi": "10.1145/3832773",
+      "title": "Automatic Question Generation with Large Language Models: A Survey."
+    },
+    {
+      "doi": "10.1145/3845797",
+      "title": "Beyond Efficiency: A Systematic Survey of Resource-Efficient Large Language Models."
+    },
+    {
+      "doi": "10.1145/3816420",
+      "title": "Clinical XAI: A Tutorial on Concepts, Methods, and Modalities from Linear Models to LLMs."
+    },
+    {
+      "doi": "10.1145/3735633",
+      "title": "Continual Learning of Large Language Models: A Comprehensive Survey."
+    },
+    {
+      "doi": "10.1145/3776745",
+      "title": "DeepSeek-Inspired Exploration of RL-Based LLMs and Synergy with Wireless Networks: A Survey."
+    },
+    {
+      "doi": "10.1145/3779430",
+      "title": "Detecting Training Data For Large Language Models: A Survey."
+    },
+    {
+      "doi": "10.1145/3764579",
+      "title": "Domain Specialization as the Key to Make Large Language Models Disruptive: A Comprehensive Survey."
+    },
+    {
+      "doi": "10.1145/3800683",
+      "title": "From Individual to Society: A Survey on Social Simulation Driven by Large Language Model-based Agents."
+    },
+    {
+      "doi": "10.1145/3815423",
+      "title": "From Rules to Reasoning: A Survey of Large Language Model-Based Approaches to Scientific Hypothesis and Idea Generation."
+    },
+    {
+      "doi": "10.1145/3788284",
+      "title": "Function Calling in Large Language Models: Industrial Practices, Challenges, and Future Directions."
+    },
+    {
+      "doi": "10.1145/3735632",
+      "title": "Fundamental Capabilities and Applications of Large Language Models: A Survey."
+    },
+    {
+      "doi": "10.1145/3794858",
+      "title": "Generalizability of Large Language Model-Based Agents: A Comprehensive Survey."
+    },
+    {
+      "doi": "10.1145/3817114",
+      "title": "Harmful Fine-tuning Attacks and Defenses for Large Language Models: A Survey."
+    },
+    {
+      "doi": "10.1145/3777411",
+      "title": "Instruction Tuning for Large Language Models: A Survey."
+    },
+    {
+      "doi": "10.1145/3801096",
+      "title": "LLLMs: A Data-Driven Survey of Evolving Research on Limitations of Large Language Models."
+    },
+    {
+      "doi": "10.1145/3769082",
+      "title": "LLMs in Software Security: A Survey of Vulnerability Detection Techniques and Insights."
+    },
+    {
+      "doi": "10.1145/3841636",
+      "title": "Large Language Model for Verilog Code Generation: Literature Review and the Road Ahead."
+    },
+    {
+      "doi": "10.1145/3839233",
+      "title": "Large Language Models and Social Media Information Integrity: Opportunities, Challenges, and Research Directions."
+    },
+    {
+      "doi": "10.1145/3801961",
+      "title": "Large Language Models for Combinatorial Optimization: A Systematic Review."
+    },
+    {
+      "doi": "10.1145/3787499",
+      "title": "Large Language Models for Computer-Aided Design: A Survey."
+    },
+    {
+      "doi": "10.1145/3773985",
+      "title": "Mathematical Language Models: A Survey."
+    },
+    {
+      "doi": "10.1145/3787849",
+      "title": "Model Merging in LLMs, MLLMs, and Beyond: Methods, Theories, Applications, and Opportunities."
+    },
+    {
+      "doi": "10.1145/3774896",
+      "title": "Multi-Step Reasoning with Large Language Models, a Survey."
+    },
+    {
+      "doi": "10.1145/3809166",
+      "title": "Network Edge Inference for Large Language Models: Principles, Techniques, and Opportunities."
+    },
+    {
+      "doi": "10.1145/3774751",
+      "title": "Persuasive Conversational Agents for Environmental Sustainability: A Survey."
+    },
+    {
+      "doi": "10.1145/3789253",
+      "title": "Prompting Frameworks for Large Language Models: A Survey."
+    },
+    {
+      "doi": "10.1145/3743127",
+      "title": "RLHF Deciphered: A Critical Analysis of Reinforcement Learning from Human Feedback for LLMs."
+    },
+    {
+      "doi": "10.1145/3828658",
+      "title": "Recent Advances in Transformer and Large Language Models for UAV Applications."
+    },
+    {
+      "doi": "10.1145/3837057",
+      "title": "Reinforcement Learning in the Era of Large Language Models: Challenges and Opportunities."
+    },
+    {
+      "doi": "10.1145/3802539",
+      "title": "Robot Navigation via Foundation Language Models: A Review."
+    },
+    {
+      "doi": "10.1145/3774324",
+      "title": "SE Perspective on LLMs: Biases in Code Generation, Code Interpretability, and Code Security Risks."
+    },
+    {
+      "doi": "10.1145/3817113",
+      "title": "Scaling Up Multi-Agent Reinforcement Learning for Large Agent Teams and Long-Horizon Tasks: A Survey."
+    }
+  ]
+}

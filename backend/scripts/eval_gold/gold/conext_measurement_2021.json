@@ -1,0 +1,78 @@
+{
+  "query_id": "conext_measurement_2021",
+  "provenance": "dblp-derived",
+  "needs_review": false,
+  "filter": "conf/conext 2021-2023，标题含 measur/traffic",
+  "derived_at": "2026-12-06",
+  "size": 17,
+  "items": [
+    {
+      "doi": "10.1145/3565473.3569186",
+      "title": "5GNN: extrapolating 5G measurements through GNNs."
+    },
+    {
+      "doi": "10.1145/3555050.3569126",
+      "title": "FIAT: frictionless authentication of IoT traffic."
+    },
+    {
+      "doi": "10.1145/3555050.3569139",
+      "title": "FlowTele: remotely shaping traffic on internet-scale networks."
+    },
+    {
+      "doi": "10.1145/3555050.3569131",
+      "title": "How gullible are web measurement tools?: a case study analysing and strengthening OpenWPM's reliability."
+    },
+    {
+      "doi": "10.1145/3565474.3569069",
+      "title": "Low-cost traffic sensing system based on LoRaWAN for urban areas."
+    },
+    {
+      "doi": "10.1145/3565474.3569071",
+      "title": "Measurement-based blockage and intra-cluster interference analysis in mmWave multi-point connectivity networks."
+    },
+    {
+      "doi": "10.1145/3555050.3569133",
+      "title": "Network measurement methods for locating and examining censorship devices."
+    },
+    {
+      "doi": "10.1145/3485983.3493346",
+      "title": "A high-resolution study of data center traffic at its origin."
+    },
+    {
+      "doi": "10.1145/3485983.3493344",
+      "title": "BGP traffic volume forecasting using LSTM framework."
+    },
+    {
+      "doi": "10.1145/3485983.3494858",
+      "title": "Compact-index: an efficient index algorithm for network traffic."
+    },
+    {
+      "doi": "10.1145/3485983.3494863",
+      "title": "DarkVec: automatic analysis of darknet traffic with word embeddings."
+    },
+    {
+      "doi": "10.1145/3485983.3494857",
+      "title": "Discovering obscure looking glass sites on the web to facilitate internet measurement research."
+    },
+    {
+      "doi": "10.1145/3485983.3493353",
+      "title": "FIAT: frictionless authentication of IoT traffic."
+    },
+    {
+      "doi": "10.1145/3485983.3494868",
+      "title": "Measuring email sender validation in the wild."
+    },
+    {
+      "doi": "10.1145/3485983.3494861",
+      "title": "SmartWatch: accurate traffic analysis and flow-state tracking for intrusion prevention using SmartNICs."
+    },
+    {
+      "doi": "10.1145/3485983.3494844",
+      "title": "SpectraGAN: spectrum based generation of city scale spatiotemporal mobile network traffic data."
+    },
+    {
+      "doi": "10.1145/3485983.3494846",
+      "title": "Traffic engineering with joint link weight and segment optimization."
+    }
+  ]
+}

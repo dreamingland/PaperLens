@@ -1,0 +1,130 @@
+{
+  "query_id": "agent_db_since_2024",
+  "provenance": "dblp-fts",
+  "needs_review": true,
+  "filter": "全库 FTS LLM+database，year>=2024，bm25 top-30",
+  "derived_at": "2026-12-06",
+  "size": 30,
+  "items": [
+    {
+      "doi": "10.1145/3663649.3664371",
+      "title": "Integrating LLMs into Database Systems Education."
+    },
+    {
+      "doi": null,
+      "title": "Database Perspective on LLM Inference Systems."
+    },
+    {
+      "doi": "10.48550/arxiv.2412.18022",
+      "title": "Trustworthy and Efficient LLMs Meet Databases."
+    },
+    {
+      "doi": "10.1007/978-3-032-00347-8_13",
+      "title": "Networked LLM Agents: Toward Autonomous LLMs for Querying Heterogeneous Databases."
+    },
+    {
+      "doi": "10.1145/3733620.3733641",
+      "title": "GPTuner: An LLM-Based Database Tuning System."
+    },
+    {
+      "doi": "10.48550/arxiv.2506.05560",
+      "title": "Improving LLMs with a knowledge from databases."
+    },
+    {
+      "doi": "10.48550/arxiv.2506.23322",
+      "title": "GaussMaster: An LLM-based Database Copilot System."
+    },
+    {
+      "doi": "10.48550/arxiv.2602.10387",
+      "title": "Making Databases Faster with LLM Evolutionary Sampling."
+    },
+    {
+      "doi": "10.48550/arxiv.2508.17693",
+      "title": "Database Normalization via Dual-LLM Self-Refinement."
+    },
+    {
+      "doi": "10.1145/3722212.3725093",
+      "title": "Database as Runtime: Compiling LLMs to SQL for In-database Model Serving."
+    },
+    {
+      "doi": null,
+      "title": "Panda: Performance Debugging for Databases using LLM Agents."
+    },
+    {
+      "doi": null,
+      "title": "SQLStorm: Taking Database Benchmarking into the LLM Era."
+    },
+    {
+      "doi": "10.1145/3802018",
+      "title": "Automating Database-Native Function Code Synthesis with LLMs."
+    },
+    {
+      "doi": "10.48550/arxiv.2411.11829",
+      "title": "Tackling prediction tasks in relational databases with LLMs."
+    },
+    {
+      "doi": "10.48550/arxiv.2510.11813",
+      "title": "Task-Aware Reduction for Scalable LLM-Database Systems."
+    },
+    {
+      "doi": "10.48550/arxiv.2604.06231",
+      "title": "Automating Database-Native Function Code Synthesis with LLMs."
+    },
+    {
+      "doi": "10.48550/arxiv.2608.25061",
+      "title": "DataKernelBench: Can LLMs Optimize Database Queries on GPUs?"
+    },
+    {
+      "doi": "10.18653/v1/2024.acl-srw.4",
+      "title": "Can LLMs substitute SQL? Comparing Resource Utilization of Querying LLMs versus Traditional Relational Databases."
+    },
+    {
+      "doi": "10.48550/arxiv.2404.08727",
+      "title": "Can LLMs substitute SQL? Comparing Resource Utilization of Querying LLMs versus Traditional Relational Databases."
+    },
+    {
+      "doi": null,
+      "title": "The Case for Instance-Optimized LLMs in OLAP Databases."
+    },
+    {
+      "doi": "10.1109/icdm65498.2025.00092",
+      "title": "KnobTuneX:LLM-Enhanced Automatic Database Tuning via Structured Reasoning."
+    },
+    {
+      "doi": null,
+      "title": "Towards an LLM-based Tool for Automated Database Design."
+    },
+    {
+      "doi": "10.1145/3746058.3758982",
+      "title": "QueryGenie: Making LLM-Based Database Querying Transparent and Controllable."
+    },
+    {
+      "doi": "10.1007/s42979-025-03662-6",
+      "title": "LLM-Based Text-to-SQL for Real-World Databases."
+    },
+    {
+      "doi": null,
+      "title": "LLMs and Databases: A Synergistic Approach to Data Utilization."
+    },
+    {
+      "doi": "10.48550/arxiv.2507.04967",
+      "title": "The Case for Instance-Optimized LLMs in OLAP Databases."
+    },
+    {
+      "doi": "10.48550/arxiv.2605.31097",
+      "title": "SpecDB: LLM-Generated Customized Databases via Feature-Oriented Decomposition."
+    },
+    {
+      "doi": "10.48550/arxiv.2608.15931",
+      "title": "PLSQLBench: Benchmarking LLM Systems for Executable Procedural Database Programming."
+    },
+    {
+      "doi": "10.48550/arxiv.2508.15146",
+      "title": "QueryGenie: Making LLM-Based Database Querying Transparent and Controllable."
+    },
+    {
+      "doi": "10.48550/arxiv.2504.03713",
+      "title": "RLDBF: Enhancing LLMs Via Reinforcement Learning With DataBase FeedBack."
+    }
+  ]
+}

@@ -199,6 +199,33 @@ export interface JobProgress {
   message: string;
 }
 
+export interface DblpIndexStatus {
+  status: "missing" | "ready" | "stale";
+  path: string;
+  max_age_days: number;
+  built_at?: string | null;
+  age_days?: number | null;
+  record_count?: number;
+  dump_records?: number;
+  dump_date?: string | null;
+  etag?: string | null;
+  scope?: string | null;
+}
+
+export interface DblpRefreshState {
+  auto_refresh_enabled: boolean;
+  refresh_running: boolean;
+  refresh_pid?: number | null;
+  job_id?: string | null;
+  max_age_days: number;
+  index: DblpIndexStatus;
+}
+
+export interface DblpRefreshStart {
+  status: "started" | "already_running";
+  job_id?: string;
+}
+
 export interface Note {
   paper_id: string;
   content_md: string;
@@ -276,7 +303,9 @@ export interface ReferencePaper {
 
 export interface DiscoveryPlan {
   keywords: string[];
+  /** 解析成功的会议缩写（兼容：仅保留一个版本，新代码读 venues）。 */
   venue_name: string | null;
+  /** 兼容字段：单年查询的年份，区间查询为 null。 */
   venue_year: number | null;
   venue_homepage: string | null;
   topic: string | null;
@@ -285,7 +314,50 @@ export interface DiscoveryPlan {
   local_paper_title?: string | null;
   reference_paper?: ReferencePaper | null;
   venue_resolved?: boolean;
+  venues?: string[];
+  venue_keys?: string[];
+  year_from?: number | null;
+  year_to?: number | null;
+  regime?: "A" | "B" | "mixed" | "references" | string;
+  constraints?: string[];
+  include_companion?: boolean;
+  /** B′（§8.3）：只给 CCF 等级/领域、无具体会议时非空。 */
+  venue_rank?: string | null;
+  venue_field?: string | null;
 }
+
+export interface DiscoveryFunnel {
+  enumerated?: number;
+  enriched?: number;
+  enrich_cache_hits?: number;
+  title_matched?: number;
+  selector_skipped?: number;
+  selector_input?: number;
+  displayed?: number;
+  dedup_removed?: number;
+  budget_exceeded?: string[];
+  fetched?: number;
+  merged?: number;
+  rank_filtered?: number;
+  bucket_irrelevant?: number;
+  bucket_ambiguous?: number;
+  bucket_fallback?: boolean;
+  followup_added?: number;
+  expand_added?: number;
+}
+
+/** 2c 执行轨迹步骤（§14.7-D trace）。 */
+export interface DiscoveryTraceStep {
+  step: number;
+  action: string;
+  detail: string;
+  source?: string | null;
+  added?: number | null;
+  ms?: number | null;
+}
+
+/** 检索模式（§10）：quick 单查询 / balanced 拆子查询 / deep 加引用扩展。 */
+export type DiscoveryRunMode = "quick" | "balanced" | "deep";
 
 export interface DiscoveryCandidate {
   cid: string;
@@ -303,7 +375,11 @@ export interface DiscoveryCandidate {
   sources: string[];
   score: number | null;
   reason: string | null;
+  /** CCF rank from the venue registry ("A"/"B"/"C"); null → 其它 */
+  ccf_rank?: string | null;
   reference_of?: string | null;
+  dblp_key?: string | null;
+  preprint_of_venue?: string | null;
   in_library: boolean;
   library_paper_id: string | null;
 }
@@ -327,12 +403,29 @@ export interface DiscoveryResult {
     reranked: number;
     displayed: number;
   };
+  funnel?: DiscoveryFunnel;
   ranking_fallback?: boolean;
   warnings?: string[];
+  mode?: DiscoveryRunMode;
+  trace?: DiscoveryTraceStep[];
 }
 
 export interface DiscoveryImportResponse {
   imported: number;
   skipped: { title: string; reason: string }[];
   papers: { id: string; title: string; venue: string }[];
+}
+
+/** §6.5 人工反馈动作；ignored 仅入表，UI 只提供 relevant/not_relevant。 */
+export type DiscoveryFeedbackAction = "relevant" | "not_relevant" | "ignored";
+
+export interface DiscoveryFeedbackItem {
+  title: string;
+  action: DiscoveryFeedbackAction;
+  doi?: string | null;
+  arxiv_id?: string | null;
+}
+
+export interface DiscoveryFeedbackResponse {
+  recorded: number;
 }

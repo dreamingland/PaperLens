@@ -1,0 +1,78 @@
+{
+  "query_id": "icse_anomaly_2025",
+  "provenance": "dblp-derived",
+  "needs_review": false,
+  "filter": "conf/icse 2025，排除 Companion 卷，标题含 anomal/fault/failure/defect",
+  "derived_at": "2026-12-06",
+  "size": 17,
+  "items": [
+    {
+      "doi": "10.1109/icse55347.2025.00036",
+      "title": "$\\mu \\text{PRL}$: A Mutation Testing Pipeline for Deep Reinforcement Learning Based on Real Faults."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00163",
+      "title": "A Differential Testing Framework to Identify Critical AV Failures Leveraging Arbitrary Inputs."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00084",
+      "title": "ADAMAS: Adaptive Domain-Aware Performance Anomaly Detection in Cloud Service Systems."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00078",
+      "title": "Automated, Unsupervised, and Auto-Parameterized Inference of Data Patterns and Anomaly Detection."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00069",
+      "title": "BDefects4NN: A Backdoor Defect Database for Controlled Localization Studies in Neural Networks."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00240",
+      "title": "Boosting Code-line-level Defect Prediction with Spectrum Information and Causality Analysis."
+    },
+    {
+      "doi": "10.1109/aiops66738.2025.00010",
+      "title": "Breaking the Cycle of Recurring Failures: Generative AI and Root Cause Analysis in Legacy Banking Systems."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00058",
+      "title": "Definition and Detection of Centralization Defects in Smart Contracts."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00010",
+      "title": "Demystifying and Detecting Cryptographic Defects in Ethereum Smart Contracts."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00029",
+      "title": "EP-Detector: Automatic Detection of Error-Prone Operation Anomalies in Android Applications."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00009",
+      "title": "Enhancing Fault Localization in Industrial Software Systems via Contrastive Learning."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00119",
+      "title": "Enhancing the Open Network: Definition and Automated Detection of Smart Contract Defects."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00073",
+      "title": "Famos: Fault Diagnosis for Microservice Systems Through Effective Multi-Modal Data Fusion."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00224",
+      "title": "Improved Detection and Diagnosis of Faults in Deep Neural Networks Using Hierarchical and Explainable Classification."
+    },
+    {
+      "doi": "10.1109/aiops66738.2025.00008",
+      "title": "Orchestrating Cross-Layer Anomaly Detection and Mitigation to Address Gray Failures in Large-Scale Cloud Infrastructure."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00244",
+      "title": "RediI: Test Infrastructure to Enable Deterministic Reproduction of Failures for Distributed Systems."
+    },
+    {
+      "doi": "10.1109/icse55347.2025.00189",
+      "title": "Weakly-Supervised Log-Based Anomaly Detection with Inexact Labels via Multi-Instance Learning."
+    }
+  ]
+}

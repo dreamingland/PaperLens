@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api import (
     assets,
     chat,
+    dblp,
     discovery,
     guides,
     jobs,
@@ -24,6 +25,7 @@ from app.api import (
 from app.config import ALLOWED_ORIGINS, PROJECT_DIR, load_model_config
 from app.db import db_session, get_db, init_db
 from app.services.ccf import refresh_venue_classification
+from app.services.index_refresh import maybe_start_refresh
 from app.services.jobs import mark_interrupted_jobs
 from app.services.pdf import cleanup_tmp
 
@@ -35,6 +37,7 @@ async def lifespan(_: FastAPI):
         refresh_venue_classification(conn)
     cleanup_tmp()
     mark_interrupted_jobs()
+    maybe_start_refresh()  # background DBLP dump fetch; discovery works meanwhile
     yield
 
 
@@ -62,6 +65,7 @@ app.include_router(jobs.router, prefix="/api")
 app.include_router(pdf_import.router, prefix="/api")
 app.include_router(pdf_fetch.router, prefix="/api")
 app.include_router(discovery.router, prefix="/api")
+app.include_router(dblp.router, prefix="/api")
 app.include_router(assets.router, prefix="/api")
 
 

@@ -443,7 +443,7 @@ def _semantic_scholar_candidates(
 
 
 # ---------------------------------------------------------------------------
-# Unpaywall (requires PAPERLENS_CONTACT_EMAIL)
+# Unpaywall (requires contact_email in config/api_keys.json)
 # ---------------------------------------------------------------------------
 
 

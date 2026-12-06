@@ -409,8 +409,9 @@ def test_run_discovery_job_reference_mode(monkeypatch):
         "mode": "references",
         "local_paper_title": REFTEST_TITLE,
         "keywords": ["edge", "agent"],
-        "venue_name": "INFOCOM",
-        "venue_year": 2026,
+        "venues": [],
+        "year_from": None,
+        "year_to": None,
         "venue_homepage": None,
         "topic": "云边端 LLM",
         "notes": None,
@@ -425,7 +426,10 @@ def test_run_discovery_job_reference_mode(monkeypatch):
     result = json.loads(row["result_json"])
     assert result["plan"]["mode"] == "references"
     assert result["plan"]["reference_paper"]["id"] == paper_id
+    assert result["plan"]["venues"] == []
+    assert result["plan"]["regime"] == "references"
     assert result["plan"]["venue_name"] is None
+    assert result["plan"]["venue_year"] is None
     assert [attempt["source"] for attempt in result["attempts"]] == ["references"]
     assert result["attempts"][0]["detail"].startswith("OpenAlex 引文图谱 2 篇")
     assert all(item["reference_of"] == REFTEST_TITLE for item in result["candidates"])
@@ -436,6 +440,10 @@ def test_run_discovery_job_reference_mode(monkeypatch):
 
 def test_run_discovery_job_intent_without_target_falls_back(monkeypatch):
     called = {"openalex": False}
+
+    # The v2 pipeline title-matches no-DOI candidates; that network path is
+    # covered by the enrichment tests, not this routing test.
+    monkeypatch.setattr(ds, "_title_match_openalex", lambda _client, _item: None)
 
     def normal_source(client, ctx):
         called["openalex"] = True
@@ -448,8 +456,9 @@ def test_run_discovery_job_intent_without_target_falls_back(monkeypatch):
         "mode": "search",
         "local_paper_title": None,
         "keywords": ["edge", "llm"],
-        "venue_name": None,
-        "venue_year": None,
+        "venues": [],
+        "year_from": None,
+        "year_to": None,
         "venue_homepage": None,
         "topic": "边缘 LLM",
         "notes": None,

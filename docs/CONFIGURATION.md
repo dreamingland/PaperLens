@@ -84,10 +84,19 @@ Copy-Item config\api_models.example.json config\api_models.json
 | `PAPERLENS_SURVEY` | `paperlens/../2026年六大会议LLM-Agent论文调研.md`（克隆环境通常不存在） | seed 使用的调研 Markdown；默认路径缺失时自动回退到 `backend/seed/sample_survey.md`；显式设置却不存在则报错 |
 | `PAPERLENS_SIGMOD_DIR` | `paperlens/../SIGMOD2026` | seed 复制 SIGMOD PDF 的源目录；缺失时只导入元数据并给出警告 |
 | `PAPERLENS_MODEL_CONFIG` | `paperlens/config/api_models.json` | 模型配置文件路径 |
-| `PAPERLENS_CONTACT_EMAIL` | 空 | OpenAlex polite pool / Unpaywall 必填的联系邮箱；未设置时跳过 Unpaywall |
-| `PAPERLENS_OPENALEX_API_KEY` | 空 | OpenAlex 可选 API key，提升匿名池每日预算 |
-| `PAPERLENS_SEMANTIC_SCHOLAR_API_KEY` | 空 | Semantic Scholar 可选 API key；匿名池常 429，未设置时自动降级 |
 | `PYTHONUTF8` | 空 | Windows 中文路径/输出建议设为 `1`（非应用配置） |
+
+发现源 API key 与联系邮箱不使用环境变量：复制 `config/api_keys.example.json` 为 `config/api_keys.json`（已 gitignore），按平台填入：
+
+```json
+{
+  "openalex": "你的 OpenAlex key",
+  "semantic_scholar": "",
+  "contact_email": "you@example.com"
+}
+```
+
+缺文件、缺条目或空串一律以匿名方式访问该平台。`contact_email` 用于 polite pool（OpenAlex/Crossref 附 `mailto`，请求更稳），也是 Unpaywall 的必填项——未配置时跳过 Unpaywall。OpenAlex 建议配置 key：匿名请求与同 IP 共享每日小额预算，免费 key 独享更大额度（https://openalex.org/users/me ）。
 
 ### 2.1 PowerShell 示例
 
@@ -96,9 +105,6 @@ $env:PYTHONUTF8 = "1"
 $env:PAPERLENS_DATA_DIR = "D:\paperlens-data"
 $env:PAPERLENS_SURVEY = "D:\research\survey.md"
 $env:PAPERLENS_SIGMOD_DIR = "D:\papers\sigmod2026"
-$env:PAPERLENS_CONTACT_EMAIL = "you@example.com"
-$env:PAPERLENS_OPENALEX_API_KEY = "..."
-$env:PAPERLENS_SEMANTIC_SCHOLAR_API_KEY = "..."
 ```
 
 ### 2.2 Bash 示例
@@ -106,7 +112,6 @@ $env:PAPERLENS_SEMANTIC_SCHOLAR_API_KEY = "..."
 ```bash
 export PYTHONUTF8=1
 export PAPERLENS_DATA_DIR="$HOME/paperlens-data"
-export PAPERLENS_CONTACT_EMAIL="you@example.com"
 ```
 
 环境变量只影响当前进程；如需持久化，请写入 shell 配置或系统环境变量。
@@ -135,9 +140,9 @@ data/
 
 | 服务 | 配置 | 失败表现 |
 | --- | --- | --- |
-| OpenAlex | 可选 `PAPERLENS_OPENALEX_API_KEY` | 匿名池有每日预算；耗尽时检索减少或失败 |
-| Semantic Scholar | 可选 `PAPERLENS_SEMANTIC_SCHOLAR_API_KEY` | 匿名 429；自动重试一次后降级 |
-| Unpaywall | 必须 `PAPERLENS_CONTACT_EMAIL` | 未配置时跳过 |
+| OpenAlex | 可选 `config/api_keys.json` 的 `openalex` | 匿名池有每日预算；耗尽时检索减少或失败 |
+| Semantic Scholar | 可选 `config/api_keys.json` 的 `semantic_scholar` | 无 key 走匿名共享池（限流频繁，常整体失败）；keyed 429 自动重试一次后降级 |
+| Unpaywall | 必须 `config/api_keys.json` 的 `contact_email` | 未配置时跳过 |
 | arXiv | 无 | 限速时任务记录失败，不影响其他源 |
 | ACM DL / OpenReview | 无 | 机器请求常 403，回落到手动链接 |
 | DeepSeek / DashScope（Qwen） | `config/api_models.json` | 鉴权失败/额度不足时任务报错，可从 `llm_calls` 与任务错误中排查 |

@@ -104,7 +104,7 @@ flowchart LR
 
 ### 6.2 开放获取获取（显式触发）
 
-1. 解析器顺序：arXiv → OpenAlex → Semantic Scholar → Unpaywall（需 `PAPERLENS_CONTACT_EMAIL`）；
+1. 解析器顺序：arXiv → OpenAlex → Semantic Scholar → Unpaywall（需 `config/api_keys.json` 的 `contact_email`）；
 2. HTTP 仅允许 `http/https`，拒绝私网/回环地址，限制重定向次数；下载校验 `%PDF-` 与大小；
 3. 标题相似度达标自动挂载；不达标保留候选等待用户确认；DOI 冲突强制确认；
 4. 成功写入 `provenance_json.pdf_fetch`（resolver、source_label、version、license、URL、fetched_at）；

@@ -1,0 +1,210 @@
+{
+  "query_id": "rankfield_db_a_since_2024",
+  "provenance": "dblp-derived",
+  "needs_review": false,
+  "filter": "conf/sigmod+icde+vldb 2024+，标题含 optim（代理金标，cap 50）",
+  "derived_at": "2026-12-06",
+  "size": 50,
+  "items": [
+    {
+      "doi": "10.1109/icde65706.2026.00224",
+      "title": "A Set-Theoretic Approach to Detecting Logic Bugs in DBMS Inner Join Optimizations."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00206",
+      "title": "APEX: Adaptive Variable-Wise Parallel Execution for Worst-Case Optimal Joins on Graph Queries."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00162",
+      "title": "CARROT: A Learned Cost-Constrained Retrieval Optimization System for RAG."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00167",
+      "title": "CactusDB: Unlock Co-Optimization Opportunities for SQL Queries and AI/ML Model Inferences."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00213",
+      "title": "ELENA: AN Explainability-Aided Online Query Optimization Framework."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00013",
+      "title": "Exqutor: Extended Query Optimizer for Vector-Augmented Analytical Queries."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00251",
+      "title": "Fast $k$-Means via Data-Aware Grouping and Gap-Optimized Lower Bound."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00134",
+      "title": "HEXGEN-FLOW: Optimizing LLM Inference Request Scheduling for Agentic Text-to-SQL."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00366",
+      "title": "Is Quantum Computing Ready for Real-Time Database Optimization?"
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00046",
+      "title": "Knapsack Optimization-Based Schema Linking for LLM-Based Text-to-SQL Generation."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00137",
+      "title": "LLM4Hint: Leveraging Large Language Models for Hint Recommendation in Offline Query Optimization."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00327",
+      "title": "LOADs: Adaptive Cloud-Edge-Device Database Management System Optimizer."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00238",
+      "title": "Lequa: A Learning-Based Query-Aware Framework for Selective Query Optimization."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00030",
+      "title": "Micro: a Lightweight Middleware for Optimizing Cross-Store Cross-Model Graph-Relation Joins."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00212",
+      "title": "Mirror Asymmetry Perfect Hashing: A Memory-Efficient and Load-Intensive-Optimized Hashing Index on Hybrid DRAM-PMem Architecture."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00187",
+      "title": "Nezha: A Key-Value Separated Distributed Store with Optimized Raft Integration."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00303",
+      "title": "OEPO: Online Experience-based Preference Optimization for CTR Prediction."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00037",
+      "title": "PRO-HNSW: Proactive Repair and Optimization for High-Performance Dynamic HNSW Indexes."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00126",
+      "title": "Procore: Robust Core-Set Selection Via Pareto Multi-Dimensional Optimization From Noisy Data."
+    },
+    {
+      "doi": "10.1109/icdew71238.2026.00026",
+      "title": "Prompt Optimization for User Simulation in Conversational Recommender Systems: A Multi-Objective Framework."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00279",
+      "title": "REVISION:Reflective Intent Mining and Online Reasoning Auxiliary for E-Commerce Visual Search System Optimization."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00361",
+      "title": "Rethinking BFT Consensus via Transaction-Level Protocol Construction for Optimal Performance."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00063",
+      "title": "SOLAR: Scalable Distributed Spatial Joins Through Learning-Based Optimization."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00198",
+      "title": "TORepair: Diffusion-Based Task-Oriented Error Repair Via Differentiable Bi-Level Optimization."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00061",
+      "title": "TemplateQO: Template-Aware and Scalable Query Optimization with Data-Efficient Learning."
+    },
+    {
+      "doi": "10.1109/icde65706.2026.00336",
+      "title": "Towards a Hybrid Quantum-Classical Computing Framework for Database Optimization Problems in Real Time Setup."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00257",
+      "title": "Analyzing and Optimizing Perturbation of DP-SGD Geometrically."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00212",
+      "title": "Autumn: A Scalable Read Optimized LSM-Tree Based Key-Value Stores with Fast Point and Range Reads."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00177",
+      "title": "BFES: Towards Optimal Bayesian Frequency Estimation Sketches in Data-Streams."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00202",
+      "title": "Boosting with Fewer Tokens: Multi-Query Optimization for LLMs Using Node Text and Neighbor Cues."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00066",
+      "title": "DAG*: A Novel A*-Alike Algorithm for Optimal Workflow Execution Across IoT Platforms."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00248",
+      "title": "Finding Near-Optimal Maximum Set of Disjoint $k$-Cliques in Real-World Social Networks."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00292",
+      "title": "GraphPrompter: Multi-Stage Adaptive Prompt Optimization for Graph In-Context Learning."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00031",
+      "title": "Hyperion: Co-Optimizing SSD Access and GPU Computation for Cost-Efficient GNN Training."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00117",
+      "title": "Meta-Learning Based CTR Algorithm Selection and Hyperparameter Optimization."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00025",
+      "title": "OOCC: One-Round Optimistic Concurrency Control for Read-Only Disaggregated Transactions."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00375",
+      "title": "Optimizing Cloud Data Lake Queries by Minimizing the Query Coverage Set."
+    },
+    {
+      "doi": "10.1109/icdew67478.2025.00042",
+      "title": "Optimizing Join Orders via Constrained Quadratic Models (Abstract)."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00213",
+      "title": "Optimizing Multi-Center Collaboration for Task Assignment in Spatial Crowdsourcing."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00274",
+      "title": "Optimizing Queries with Many-to-Many Joins."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00029",
+      "title": "Ratel: Optimizing Holistic Data Movement to Fine-tune 100B Model on a Consumer GPU."
+    },
+    {
+      "doi": "10.1145/3785021.3787984",
+      "title": "Reproducibility Report for ACM SIGMOD 2025 Paper: 'Alsatian: Optimizing Model Search for Deep Transfer Learning'."
+    },
+    {
+      "doi": "10.1145/3785021.3787999",
+      "title": "Reproducibility Report for ACM SIGMOD 2025 Paper: 'An Elephant Under the Microscope: Analyzing the Interaction of Optimizer Components in PostgreSQL'."
+    },
+    {
+      "doi": "10.1145/3785021.3787993",
+      "title": "Reproducibility Report for ACM SIGMOD 2025 Paper: 'Constant Optimization Driven Database System Testing'."
+    },
+    {
+      "doi": "10.1145/3785021.3787998",
+      "title": "Reproducibility Report for ACM SIGMOD 2025 Paper: 'Galley: Modern Query Optimization for Sparse Tensor Programs'."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00106",
+      "title": "Think Twice Before Imputation: Optimizing Data Imputation Order for Machine Learning."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00049",
+      "title": "TierBase: A Workload-Driven Cost-Optimized Key-Value Store."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00052",
+      "title": "TopTune: Tailored Optimization for Categorical and Continuous Knobs Towards Accelerated and Improved Database Performance Tuning."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00372",
+      "title": "Training Data Distribution Estimation for Optimized Pre-training Data Management."
+    },
+    {
+      "doi": "10.1109/icde65448.2025.00362",
+      "title": "UniClean: A Multi-Signal Fusion Pipeline for Optimizing Data Cleaning Workflow."
+    }
+  ]
+}

@@ -178,6 +178,26 @@ CREATE TABLE IF NOT EXISTS search_cache (
     expires_at TEXT
 );
 
+-- Auto-resolved venue mappings (docs/DESIGN_DISCOVERY.md §6.6): results from
+-- the DOI-majority resolution for names the registry aliases missed. TTL 90
+-- days; re-resolve when OpenAlex source ids change.
+CREATE TABLE IF NOT EXISTS venue_resolve_cache (
+    name_norm TEXT PRIMARY KEY,
+    venue_key TEXT,
+    source_id TEXT,
+    confidence REAL,
+    resolved_at TEXT NOT NULL
+);
+
+-- 外部元数据富集缓存（设计 §6.4）：搜索/追问/引用扩展/导入共用，
+-- 同一候选只打一次外部 API。键优先级 DOI → arXiv → 规范化标题+年份。
+CREATE TABLE IF NOT EXISTS paper_enrich_cache(
+  key TEXT PRIMARY KEY,
+  payload TEXT NOT NULL,
+  source TEXT NOT NULL,
+  fetched_at TEXT NOT NULL
+);
+
 CREATE VIRTUAL TABLE IF NOT EXISTS papers_fts USING fts5(
     paper_id UNINDEXED,
     title,
@@ -202,3 +222,14 @@ CREATE TRIGGER IF NOT EXISTS papers_au AFTER UPDATE ON papers BEGIN
     INSERT INTO papers_fts(paper_id, title, authors_raw, summary_short, core_content, tags_json)
     VALUES (new.id, new.title, new.authors_raw, new.summary_short, new.core_content, new.tags_json);
 END;
+
+CREATE TABLE IF NOT EXISTS discovery_feedback(
+  id INTEGER PRIMARY KEY,
+  job_id TEXT,
+  paper_key TEXT NOT NULL,
+  action TEXT NOT NULL,
+  title TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_feedback_created ON discovery_feedback(created_at);

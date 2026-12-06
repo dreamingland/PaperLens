@@ -1,0 +1,46 @@
+{
+  "query_id": "sigmod_queryproc_2024",
+  "provenance": "dblp-derived",
+  "needs_review": false,
+  "filter": "conf/sigmod 2024，标题含 query/optim/join/execut",
+  "derived_at": "2026-12-06",
+  "size": 9,
+  "items": [
+    {
+      "doi": "10.1145/3687998.3717043",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'DProvDB: Differentially Private Query Processing with Multi-Analyst Provenance'."
+    },
+    {
+      "doi": "10.1145/3687998.3717045",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'Grafite: Taming Adversarial Queries with Optimal Range Filters'."
+    },
+    {
+      "doi": "10.1145/3687998.3717047",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'NOCAP: Near-Optimal Correlation-Aware Partitioning Joins'."
+    },
+    {
+      "doi": "10.1145/3687998.3717041",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'Optimizing Distributed Protocols with Query Rewrites'."
+    },
+    {
+      "doi": "10.1145/3687998.3717035",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'PECJ: Stream Window Join on Disorder Data Streams with Proactive Error Compensation'."
+    },
+    {
+      "doi": "10.1145/3687998.3717050",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'PreVision: An Out-of-Core Matrix Computation System with Optimal Buffer Replacement'."
+    },
+    {
+      "doi": "10.1145/3687998.3717037",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'Proving Query Equivalence Using Linear Integer Arithmetic'."
+    },
+    {
+      "doi": "10.1145/3687998.3717052",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'Query Refinement for Diverse Top-k Selection'."
+    },
+    {
+      "doi": "10.1145/3687998.3717056",
+      "title": "Reproducibility Report for ACM SIGMOD 2024 Paper: 'StarfishDB: A Query Execution Engine for Relational Probabilistic Programming'."
+    }
+  ]
+}

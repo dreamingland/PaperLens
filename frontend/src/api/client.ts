@@ -1,7 +1,12 @@
 import type {
   ChatThread,
   DiscoveryCandidate,
+  DiscoveryFeedbackItem,
+  DiscoveryFeedbackResponse,
   DiscoveryImportResponse,
+  DiscoveryRunMode,
+  DblpRefreshStart,
+  DblpRefreshState,
   Guide,
   GuideJob,
   HealthResponse,
@@ -241,6 +246,7 @@ export const api = {
   startDiscovery: (payload: {
     query: string;
     history: { role: "user" | "assistant"; content: string }[];
+    mode?: DiscoveryRunMode;
   }) =>
     request<GuideJob>("/api/discovery/search", {
       method: "POST",
@@ -257,5 +263,19 @@ export const api = {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+    }),
+  recordDiscoveryFeedback: (payload: {
+    job_id?: string;
+    items: DiscoveryFeedbackItem[];
+  }) =>
+    request<DiscoveryFeedbackResponse>("/api/discovery/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+  dblpIndex: () => request<DblpRefreshState>("/api/dblp/index"),
+  startDblpRefresh: () =>
+    request<DblpRefreshStart>("/api/dblp/index/refresh", {
+      method: "POST",
     }),
 };

@@ -3,6 +3,7 @@ data/
 
 # Secrets and local model config
 config/api_models.json
+config/api_keys.json
 config/*.local.json
 
 # Python
@@ -20,6 +21,9 @@ frontend/.vite/
 
 # Local reference documents (CCF catalog source PDF, not redistributed)
 /第七版中国计算机学会推荐国际学术会议和期刊目录*.pdf
+
+# Local reference papers and cloned research code (e.g. docs/papers/pasa)
+docs/
 
 # Local AI tooling
 .claude/

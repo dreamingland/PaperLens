@@ -1,0 +1,170 @@
+{
+  "query_id": "fl_privacy_since_2023",
+  "provenance": "dblp-fts",
+  "needs_review": true,
+  "filter": "全库 FTS federated+privacy，year>=2023，bm25 top-40",
+  "derived_at": "2026-12-06",
+  "size": 40,
+  "items": [
+    {
+      "doi": "10.1109/bigdata62323.2024.10825590",
+      "title": "Privacy-Preserving Federated Interpretability."
+    },
+    {
+      "doi": "10.48550/arxiv.2408.08904",
+      "title": "Privacy in Federated Learning."
+    },
+    {
+      "doi": "10.1016/j.engappai.2026.114022",
+      "title": "Privacy-preserving federated feature selection with differential privacy."
+    },
+    {
+      "doi": "10.1145/3652892.3700785",
+      "title": "Personalized Privacy-Preserving Federated Learning."
+    },
+    {
+      "doi": "10.1109/bigdata62323.2024.10826023",
+      "title": "Hierarchical Federated Learning with Privacy."
+    },
+    {
+      "doi": "10.48550/arxiv.2402.02230",
+      "title": "Federated Learning with Differential Privacy."
+    },
+    {
+      "doi": "10.1016/j.comnet.2026.112351",
+      "title": "Efficient privacy-preserving federated learning with local differential privacy."
+    },
+    {
+      "doi": "10.1016/j.array.2025.100381",
+      "title": "GuardianAI: Privacy-preserving federated anomaly detection with differential privacy."
+    },
+    {
+      "doi": "10.1016/j.future.2025.107848",
+      "title": "Evaluating privacy loss in differential privacy based federated learning."
+    },
+    {
+      "doi": "10.58346/jowua.2024.i3.018",
+      "title": "Improved Data Privacy with Differential Privacy in Federated Learning."
+    },
+    {
+      "doi": "10.1109/ispa63168.2024.00144",
+      "title": "Privacy-Enhanced Federated Learning Through Homomorphic Encryption With Cloud Federation."
+    },
+    {
+      "doi": "10.23919/wiopt58741.2023.10349854",
+      "title": "Tackling Privacy Heterogeneity in Federated Learning."
+    },
+    {
+      "doi": "10.1007/978-3-031-60023-4_4",
+      "title": "Local Distribution Privacy in Federated Learning."
+    },
+    {
+      "doi": null,
+      "title": "Local Pan-privacy for Federated Analytics."
+    },
+    {
+      "doi": "10.5220/0011885000003405",
+      "title": "Group Privacy for Personalized Federated Learning."
+    },
+    {
+      "doi": "10.1109/iceic57457.2023.10049966",
+      "title": "Privacy-Preserving Federated Learning in Healthcare."
+    },
+    {
+      "doi": "10.1109/infocom59046.2026.11571639",
+      "title": "Differential Privacy in Quantum Federated Learning."
+    },
+    {
+      "doi": "10.23919/ifipnetworking62109.2024.10619875",
+      "title": "Navigating Explainable Privacy in Federated Learning."
+    },
+    {
+      "doi": "10.1145/3583780.3615014",
+      "title": "Privacy-Preserving Federated Learning via Disentanglement."
+    },
+    {
+      "doi": null,
+      "title": "Efficient Privacy Auditing in Federated Learning."
+    },
+    {
+      "doi": "10.1007/978-3-032-36229-2_29",
+      "title": "Coevolutionary Federated Learning with Differential Privacy."
+    },
+    {
+      "doi": "10.1016/j.future.2025.107783",
+      "title": "Federated adaptive pruning with differential privacy."
+    },
+    {
+      "doi": "10.1109/lcomm.2023.3245101",
+      "title": "Privacy-Preserving Hierarchical Federated Recommendation Systems."
+    },
+    {
+      "doi": "10.1587/transinf.2023mui0001",
+      "title": "Frameworks for Privacy-Preserving Federated Learning."
+    },
+    {
+      "doi": "10.56553/popets-2023-0122",
+      "title": "Privacy-Preserving Federated Recurrent Neural Networks."
+    },
+    {
+      "doi": "10.1109/tai.2023.3309273",
+      "title": "Robust and Verifiable Privacy Federated Learning."
+    },
+    {
+      "doi": "10.1007/s11227-023-05846-4",
+      "title": "Exploring privacy measurement in federated learning."
+    },
+    {
+      "doi": "10.1109/mnet.004.2300056",
+      "title": "Federated Unlearning and Its Privacy Threats."
+    },
+    {
+      "doi": "10.1109/jiot.2023.3324801",
+      "title": "Federated Submodular Maximization With Differential Privacy."
+    },
+    {
+      "doi": "10.1016/j.jisa.2023.103615",
+      "title": "GAIN: Decentralized Privacy-Preserving Federated Learning."
+    },
+    {
+      "doi": "10.1016/j.jnca.2025.104335",
+      "title": "Lightweight verifiable privacy preserving federated learning."
+    },
+    {
+      "doi": "10.48550/arxiv.2403.11343",
+      "title": "Federated Transfer Learning with Differential Privacy."
+    },
+    {
+      "doi": "10.48550/arxiv.2304.01510",
+      "title": "Local Differential Privacy in Federated Optimization."
+    },
+    {
+      "doi": "10.48550/arxiv.2511.02785",
+      "title": "Enhancing Federated Learning Privacy with QUBO."
+    },
+    {
+      "doi": "10.48550/arxiv.2503.11850",
+      "title": "Local Pan-Privacy for Federated Analytics."
+    },
+    {
+      "doi": "10.48550/arxiv.2405.20576",
+      "title": "Federated Graph Analytics with Differential Privacy."
+    },
+    {
+      "doi": "10.48550/arxiv.2605.02297",
+      "title": "Graph Federated Unlearning for Privacy Preservation."
+    },
+    {
+      "doi": "10.1109/wimob61911.2024.10770430",
+      "title": "Enhancing Privacy Protection for Federated Learning with Distributed Differential Privacy."
+    },
+    {
+      "doi": "10.1145/3654823.3654854",
+      "title": "Optimizing Privacy in Federated Learning with MPC and Differential Privacy."
+    },
+    {
+      "doi": "10.1016/j.cose.2024.103715",
+      "title": "Efficient federated learning privacy preservation method with heterogeneous differential privacy."
+    }
+  ]
+}

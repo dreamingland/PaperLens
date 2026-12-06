@@ -1,6 +1,8 @@
 import {
   CheckOutlined,
   CompassOutlined,
+  DislikeOutlined,
+  LikeOutlined,
   LinkOutlined,
   LoadingOutlined,
   SendOutlined,
@@ -13,16 +15,23 @@ import {
   Input,
   Modal,
   Progress,
+  Segmented,
   Select,
   Tag,
 } from "antd";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactElement } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage } from "../api/client";
 import { authorsText } from "../lib/format";
 import type {
   DiscoveryCandidate,
+  DiscoveryFeedbackAction,
+  DiscoveryFunnel,
+  DiscoveryPlan,
   DiscoveryResult,
+  DiscoveryRunMode,
+  DiscoveryTraceStep,
+  DblpRefreshState,
   JobProgress,
   Relevance,
 } from "../types";
@@ -35,6 +44,19 @@ const STAGE_LABELS: Record<string, string> = {
   merging: "合并去重",
   ranking: "智能排序",
   done: "完成",
+};
+
+const DBLP_STAGE_LABELS: Record<string, string> = {
+  queued: "排队",
+  download: "下载 dump",
+  parse: "解析建库",
+  done: "完成",
+};
+
+const DBLP_STATUS_LABELS: Record<DblpRefreshState["index"]["status"], string> = {
+  missing: "未构建",
+  stale: "已过期",
+  ready: "已就绪",
 };
 
 const SOURCE_LABELS: Record<string, string> = {
@@ -51,6 +73,25 @@ const ATTEMPT_LABELS: Record<string, string> = {
   error: "失败",
   rate_limited: "限流",
   skipped: "跳过",
+};
+
+const MODE_OPTIONS: { value: DiscoveryRunMode; label: string }[] = [
+  { value: "quick", label: "快速" },
+  { value: "balanced", label: "均衡" },
+  { value: "deep", label: "深入" },
+];
+
+const TRACE_ACTION_LABELS: Record<string, string> = {
+  plan: "解析需求",
+  crawler: "拆分子查询",
+  crawler_fallback: "单查询回退",
+  subquery_recall: "子查询召回",
+  followup: "追问补缺口",
+  followup_fallback: "追问不可用",
+  expand: "引用扩展",
+  enrich: "字段富集",
+  select: "模型筛选",
+  budget_exceeded: "预算跳过",
 };
 
 const SUGGESTIONS = [
@@ -100,10 +141,132 @@ function assistantSummary(entry: AssistantEntry): string {
   return `检索「${entry.query}」：${plan.topic || ""}${venue}；候选 ${entry.result.candidates.length} 篇${titles ? `：${titles}` : ""}`;
 }
 
+/** 计划里的会议缩写；旧结果只有 venue_name，作兜底。 */
+function planVenueList(plan: DiscoveryPlan): string[] {
+  if (plan.venues?.length) return plan.venues;
+  return plan.venue_name ? [plan.venue_name] : [];
+}
+
+function planYearText(plan: DiscoveryPlan): string {
+  const from = plan.year_from ?? null;
+  const to = plan.year_to ?? null;
+  if (from && to && from !== to) return `${from}到${to}年`;
+  if (from) return `${from}年`;
+  return "";
+}
+
+/** B′ 计划（§8.3）的等级/领域；无具体会议时以「CCF-A · database」样式展示。 */
+function planRankField(plan: DiscoveryPlan): { rank: string; field: string } | null {
+  const rank = (plan.venue_rank ?? "").trim();
+  const field = (plan.venue_field ?? "").trim();
+  if (!rank && !field) return null;
+  return { rank: rank ? `CCF-${rank.toUpperCase()}` : "", field };
+}
+
+/** chip 修正文本：以计划为底、按点击槽位替换，回填查询框重跑（不做原地编辑）。 */
+function chipQuery(
+  plan: DiscoveryPlan,
+  kind: "venue" | "years" | "constraint" | "rankField",
+  value?: string,
+): string {
+  const parts: string[] = [];
+  const rankField = planRankField(plan);
+  if (kind === "venue") {
+    if (value) parts.push(value);
+  } else {
+    parts.push(...planVenueList(plan));
+    if (rankField) {
+      if (rankField.rank) parts.push(rankField.rank);
+      if (rankField.field) parts.push(rankField.field);
+    }
+  }
+  const years = planYearText(plan);
+  if (years) parts.push(years);
+  const keywords = plan.keywords ?? [];
+  parts.push(...keywords);
+  if (plan.topic && !keywords.includes(plan.topic)) parts.push(plan.topic);
+  if (kind === "constraint" && value) parts.push(value);
+  return parts.filter(Boolean).join(" ").trim();
+}
+
+/** 漏斗数字条；旧结果没有 funnel 时返回空。 */
+function funnelSteps(funnel: DiscoveryFunnel): string[] {
+  const steps: string[] = [];
+  if (funnel.enumerated != null) steps.push(`枚举 ${funnel.enumerated}`);
+  if (funnel.merged != null) steps.push(`合并 ${funnel.merged}`);
+  if (funnel.enriched != null) {
+    const cache = funnel.enrich_cache_hits
+      ? `（缓存 ${funnel.enrich_cache_hits}）`
+      : "";
+    steps.push(`富集 ${funnel.enriched}${cache}`);
+  }
+  if (funnel.title_matched) steps.push(`标题补配 ${funnel.title_matched}`);
+  if (funnel.rank_filtered) steps.push(`等级过滤 -${funnel.rank_filtered}`);
+  if (funnel.bucket_irrelevant) steps.push(`无关桶 ${funnel.bucket_irrelevant}`);
+  if (funnel.bucket_ambiguous) steps.push(`模糊桶 ${funnel.bucket_ambiguous}`);
+  if (funnel.bucket_fallback) steps.push("分桶回退");
+  if (funnel.selector_input != null) steps.push(`送审 ${funnel.selector_input}`);
+  if (funnel.selector_skipped) steps.push(`启发式 ${funnel.selector_skipped}`);
+  if (funnel.followup_added) steps.push(`追问 +${funnel.followup_added}`);
+  if (funnel.expand_added) steps.push(`引用扩展 +${funnel.expand_added}`);
+  if (funnel.dedup_removed) steps.push(`去重 -${funnel.dedup_removed}`);
+  if (funnel.displayed != null) steps.push(`展示 ${funnel.displayed}`);
+  return steps;
+}
+
+/** 执行轨迹面板（§14.7-D）；budget_exceeded 步骤高亮。旧结果无 trace 时不渲染。 */
+function tracePanel(trace: DiscoveryTraceStep[]): ReactElement | null {
+  if (!trace.length) return null;
+  return (
+    <details className="discovery-trace">
+      <summary>执行轨迹（{trace.length} 步）</summary>
+      <div className="discovery-trace-list">
+        {trace.map((step) => (
+          <div
+            key={step.step}
+            className={`discovery-trace-step${
+              step.action === "budget_exceeded" ? " is-budget" : ""
+            }`}
+          >
+            <span className="discovery-trace-no">{step.step}</span>
+            <span className="discovery-trace-action">
+              {TRACE_ACTION_LABELS[step.action] || step.action}
+            </span>
+            <span className="discovery-trace-detail">{step.detail}</span>
+            <span className="discovery-trace-meta">
+              {[
+                step.added != null ? `+${step.added}` : null,
+                step.ms != null ? `${step.ms}ms` : null,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+function dblpStatusText(state: DblpRefreshState): string {
+  const index = state.index;
+  if (index.status === "ready") {
+    const age =
+      index.age_days != null ? `，${Math.round(index.age_days)} 天前构建` : "";
+    return `已就绪（${(index.record_count ?? 0).toLocaleString()} 条${age}）`;
+  }
+  if (index.status === "stale") {
+    const built = index.built_at ? `，构建于 ${index.built_at.slice(0, 10)}` : "";
+    return `已过期（>${index.max_age_days} 天${built}）`;
+  }
+  return "未构建（首次启动会在后台自动下载，期间检索不受影响）";
+}
+
 export function DiscoveryModal({ open, onClose, onImported }: Props) {
   const { message } = App.useApp();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [input, setInput] = useState("");
+  const [mode, setMode] = useState<DiscoveryRunMode>("balanced");
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [imported, setImported] = useState<Record<string, string[]>>({});
   const [relevanceByEntry, setRelevanceByEntry] = useState<
@@ -112,8 +275,15 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
   const [skippedByEntry, setSkippedByEntry] = useState<
     Record<string, { title: string; reason: string }[]>
   >({});
+  // §17-10 反馈重排：cid → 已记录动作（仅设置/改判，无取消）。
+  const [feedbackByEntry, setFeedbackByEntry] = useState<
+    Record<string, Record<string, DiscoveryFeedbackAction>>
+  >({});
   const [importing, setImporting] = useState<string | null>(null);
+  const [dblp, setDblp] = useState<DblpRefreshState | null>(null);
+  const [dblpJob, setDblpJob] = useState<JobProgress | null>(null);
   const sourceRef = useRef<EventSource | null>(null);
+  const dblpSourceRef = useRef<EventSource | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
 
   const running = entries.some(
@@ -135,6 +305,92 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
     return () => closeSource();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    api
+      .dblpIndex()
+      .then((state) => {
+        if (cancelled) return;
+        setDblp(state);
+        // A refresh started earlier (startup or a previous session) is still
+        // running: reattach to its progress stream.
+        if (state.refresh_running && state.job_id) attachDblpJob(state.job_id);
+      })
+      .catch(() => setDblp(null));
+    return () => {
+      cancelled = true;
+      closeDblpSource();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  function closeDblpSource() {
+    if (dblpSourceRef.current) {
+      dblpSourceRef.current.close();
+      dblpSourceRef.current = null;
+    }
+  }
+
+  function refreshDblpState() {
+    api
+      .dblpIndex()
+      .then(setDblp)
+      .catch(() => setDblp(null));
+  }
+
+  function attachDblpJob(jobId: string) {
+    closeDblpSource();
+    const source = new EventSource(`/api/jobs/${jobId}/events`);
+    dblpSourceRef.current = source;
+
+    source.addEventListener("progress", (event) => {
+      try {
+        setDblpJob(JSON.parse((event as MessageEvent).data) as JobProgress);
+      } catch {
+        /* ignore malformed frame */
+      }
+    });
+
+    const finish = () => {
+      closeDblpSource();
+      setDblpJob(null);
+      refreshDblpState();
+    };
+
+    source.addEventListener("done", () => {
+      finish();
+      message.success("DBLP 本地索引已就绪");
+    });
+
+    source.addEventListener("error", (event) => {
+      const raw = (event as MessageEvent).data;
+      if (!raw) return; // transient network event; EventSource will retry
+      finish();
+      try {
+        const data = JSON.parse(raw) as { message?: string; error?: string };
+        message.error(data.error || data.message || "DBLP 索引更新失败");
+      } catch {
+        message.error("DBLP 索引更新失败");
+      }
+    });
+  }
+
+  async function startDblpRefresh() {
+    try {
+      const started = await api.startDblpRefresh();
+      if (started.status === "started" && started.job_id) {
+        message.info("DBLP 索引更新已在后台开始，可继续检索");
+        attachDblpJob(started.job_id);
+      } else {
+        message.info("DBLP 索引更新已在进行中");
+      }
+      refreshDblpState();
+    } catch (error) {
+      message.error(errorMessage(error));
+    }
+  }
 
   function closeSource() {
     if (sourceRef.current) {
@@ -259,7 +515,7 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
     ]);
     setSelected((previous) => ({ ...previous, [assistantId]: [] }));
     api
-      .startDiscovery({ query, history })
+      .startDiscovery({ query, history, mode })
       .then((started) => {
         updateEntry(assistantId, { jobId: started.job_id });
         connectJob(started.job_id, assistantId);
@@ -280,6 +536,42 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
       else current.delete(cid);
       return { ...previous, [entryId]: Array.from(current) };
     });
+  }
+
+  // §17-10：有用/不相关。append-only 记录，重复点击只改判不取消；
+  // 写失败时回滚本地状态，允许重试。
+  function rateCandidate(
+    entry: AssistantEntry,
+    candidate: DiscoveryCandidate,
+    action: DiscoveryFeedbackAction,
+  ) {
+    setFeedbackByEntry((previous) => ({
+      ...previous,
+      [entry.id]: {
+        ...(previous[entry.id] || {}),
+        [candidate.cid]: action,
+      },
+    }));
+    api
+      .recordDiscoveryFeedback({
+        job_id: entry.jobId || undefined,
+        items: [
+          {
+            title: candidate.title,
+            action,
+            doi: candidate.doi,
+            arxiv_id: candidate.arxiv_id,
+          },
+        ],
+      })
+      .catch((error) => {
+        setFeedbackByEntry((previous) => {
+          const next = { ...(previous[entry.id] || {}) };
+          delete next[candidate.cid];
+          return { ...previous, [entry.id]: next };
+        });
+        message.warning(`反馈未记录：${errorMessage(error)}`);
+      });
   }
 
   async function importSelected(entry: AssistantEntry) {
@@ -371,6 +663,7 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
       importableCids.includes(cid),
     );
     const skipped = skippedByEntry[entry.id] || [];
+    const rankField = result ? planRankField(result.plan) : null;
 
     return (
       <div className="discovery-assistant" key={entry.id}>
@@ -409,11 +702,60 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
                   </Link>
                 </>
               ) : (
-                <Tag className="discovery-venue-tag">
-                  {result.plan.venue_name
-                    ? `${result.plan.venue_name}${result.plan.venue_year ? ` ${result.plan.venue_year}` : ""}`
-                    : "不限会议"}
-                </Tag>
+                <>
+                  {planVenueList(result.plan).map((abbr) => (
+                    <Tag
+                      className="discovery-venue-tag discovery-chip"
+                      key={abbr}
+                      title="点击按该会议重跑"
+                      onClick={() => send(chipQuery(result.plan, "venue", abbr))}
+                    >
+                      {abbr}
+                    </Tag>
+                  ))}
+                  {!planVenueList(result.plan).length && !rankField && (
+                    <Tag className="discovery-venue-tag">不限会议</Tag>
+                  )}
+                  {!planVenueList(result.plan).length && rankField?.rank && (
+                    <Tag
+                      className="discovery-venue-tag discovery-chip"
+                      title="点击按该等级重跑"
+                      onClick={() => send(chipQuery(result.plan, "rankField"))}
+                    >
+                      {rankField.rank}
+                    </Tag>
+                  )}
+                  {!planVenueList(result.plan).length && rankField?.field && (
+                    <Tag
+                      className="discovery-venue-tag discovery-chip"
+                      title="点击按该领域重跑"
+                      onClick={() => send(chipQuery(result.plan, "rankField"))}
+                    >
+                      {rankField.field}
+                    </Tag>
+                  )}
+                  {planYearText(result.plan) && (
+                    <Tag
+                      className="discovery-venue-tag discovery-chip"
+                      title="点击按该年份区间重跑"
+                      onClick={() => send(chipQuery(result.plan, "years"))}
+                    >
+                      {planYearText(result.plan)}
+                    </Tag>
+                  )}
+                  {(result.plan.constraints ?? []).map((constraint) => (
+                    <Tag
+                      className="discovery-venue-tag discovery-chip"
+                      key={constraint}
+                      title="点击带上该约束重跑"
+                      onClick={() =>
+                        send(chipQuery(result.plan, "constraint", constraint))
+                      }
+                    >
+                      {constraint}
+                    </Tag>
+                  ))}
+                </>
               )}
               {result.plan.keywords.map((keyword) => (
                 <Tag className="mini-tag discovery-keyword" key={keyword}>
@@ -440,6 +782,27 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
                 ))}
               </div>
             )}
+
+            {result.funnel && funnelSteps(result.funnel).length > 0 && (
+              <div className="discovery-funnel">
+                {funnelSteps(result.funnel).map((step, index) => (
+                  <span key={step}>
+                    {index > 0 && <span className="discovery-funnel-arrow"> → </span>}
+                    {step}
+                  </span>
+                ))}
+                {(result.funnel.budget_exceeded?.length ?? 0) > 0 && (
+                  <span
+                    className="discovery-funnel-budget"
+                    title={`超时跳过阶段：${result.funnel?.budget_exceeded?.join("、")}`}
+                  >
+                    超时跳过：{result.funnel?.budget_exceeded?.join("、")}
+                  </span>
+                )}
+              </div>
+            )}
+
+            {result.trace && tracePanel(result.trace)}
 
             {result.warnings && result.warnings.length > 0 && (
               <Alert
@@ -495,6 +858,15 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
                             <span className="discovery-score">
                               相关度 {candidate.score ?? "—"}
                             </span>
+                            <Tag
+                              className={`discovery-ccf-tag ccf-${(
+                                candidate.ccf_rank || "none"
+                              ).toLowerCase()}`}
+                            >
+                              {candidate.ccf_rank
+                                ? `CCF-${candidate.ccf_rank}`
+                                : "其它"}
+                            </Tag>
                             <span className="candidate-meta">
                               {[
                                 candidate.venue_name || candidate.venue,
@@ -517,6 +889,52 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
                             {isImported && (
                               <span className="note-hit-chip">已导入</span>
                             )}
+                            <span className="discovery-feedback">
+                              {(
+                                [
+                                  ["relevant", "有用", LikeOutlined],
+                                  ["not_relevant", "不相关", DislikeOutlined],
+                                ] as const
+                              ).map(
+                                (
+                                  [action, label, Icon]: readonly [
+                                    DiscoveryFeedbackAction,
+                                    string,
+                                    typeof LikeOutlined,
+                                  ],
+                                ) => {
+                                  const active =
+                                    (feedbackByEntry[entry.id] || {})[
+                                      candidate.cid
+                                    ] === action;
+                                  return (
+                                    <button
+                                      key={action}
+                                      type="button"
+                                      className={`feedback-btn ${
+                                        active
+                                          ? action === "relevant"
+                                            ? "is-active is-positive"
+                                            : "is-active is-negative"
+                                          : ""
+                                      }`}
+                                      title={
+                                        action === "relevant"
+                                          ? "标记为相关（用于校准后续筛选）"
+                                          : "标记为不相关（用于校准后续筛选）"
+                                      }
+                                      onClick={(event) => {
+                                        event.preventDefault();
+                                        event.stopPropagation();
+                                        rateCandidate(entry, candidate, action);
+                                      }}
+                                    >
+                                      <Icon /> {label}
+                                    </button>
+                                  );
+                                },
+                              )}
+                            </span>
                           </div>
                           <div className="candidate-title">
                             {candidate.in_library && candidate.library_paper_id ? (
@@ -683,6 +1101,60 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
               ),
             )
           )}
+        </div>
+
+        {dblp && (
+          <div className="discovery-dblp">
+            {dblpJob ? (
+              <>
+                <Progress
+                  percent={dblpJob.progress}
+                  size="small"
+                  status="active"
+                  strokeColor={{ from: "#0f766e", to: "#3aa99b" }}
+                />
+                <div className="discovery-dblp-meta">
+                  <span>
+                    DBLP 本地索引 ·{" "}
+                    {DBLP_STAGE_LABELS[dblpJob.stage] || dblpJob.stage} ·{" "}
+                    {dblpJob.message || "正在更新…"}
+                  </span>
+                  <span className="meta-spacer" />
+                  <span>后台运行中，可继续检索</span>
+                </div>
+              </>
+            ) : (
+              <div className="discovery-dblp-meta">
+                <span>DBLP 本地索引 · {dblpStatusText(dblp)}</span>
+                <span className="meta-spacer" />
+                <Button
+                  size="small"
+                  onClick={startDblpRefresh}
+                  disabled={dblp.refresh_running}
+                >
+                  {dblp.index.status === "missing" ? "立即下载构建" : "手动更新"}
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+
+        <div className="discovery-mode-bar">
+          <span className="discovery-mode-label">模式</span>
+          <Segmented<DiscoveryRunMode>
+            size="small"
+            value={mode}
+            options={MODE_OPTIONS}
+            onChange={(value) => setMode(value)}
+          />
+          <span className="discovery-mode-hint">
+            {mode === "quick"
+              ? "单次检索，最快返回"
+              : mode === "balanced"
+                ? "自动拆分多路子查询，补召回一轮"
+                : "在均衡基础上对入选文献做引用扩展"}
+            ；指定会议或参考文献检索不受模式影响
+          </span>
         </div>
 
         <div className="discovery-input">

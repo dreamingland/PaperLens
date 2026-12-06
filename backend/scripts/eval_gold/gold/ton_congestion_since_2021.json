@@ -1,0 +1,98 @@
+{
+  "query_id": "ton_congestion_since_2021",
+  "provenance": "dblp-derived",
+  "needs_review": false,
+  "filter": "journals/ton 2021-2024，标题含 congestion",
+  "derived_at": "2026-12-06",
+  "size": 22,
+  "items": [
+    {
+      "doi": "10.1109/tnet.2024.3447467",
+      "title": "Adaptive Multi-Source Multi-Path Congestion Control for Named Data Networking."
+    },
+    {
+      "doi": "10.1109/tnet.2024.3397671",
+      "title": "Context-Aware Cross-Layer Congestion Control for Large-Scale Live Streaming."
+    },
+    {
+      "doi": "10.1109/tnet.2023.3330737",
+      "title": "Efficient DRL-Based Congestion Control With Ultra-Low Overhead."
+    },
+    {
+      "doi": "10.1109/tnet.2023.3268721",
+      "title": "Enabling Delay-Guaranteed Congestion Control With One-Bit Feedback in Cellular Networks."
+    },
+    {
+      "doi": "10.1109/tnet.2023.3276410",
+      "title": "Enforcing Fairness in the Traffic Policer Among Heterogeneous Congestion Control Algorithms."
+    },
+    {
+      "doi": "10.1109/tnet.2024.3363658",
+      "title": "FlowStar: Fast Convergence Per-Flow State Accurate Congestion Control for InfiniBand."
+    },
+    {
+      "doi": "10.1109/tnet.2023.3278677",
+      "title": "Improvement of Copa: Behaviors and Friendliness of Delay-Based Congestion Control Algorithm."
+    },
+    {
+      "doi": "10.1109/tnet.2023.3301291",
+      "title": "LGCC: A Novel High-Throughput and Low Delay Paradigm Shift in Multi-Hop Congestion Control."
+    },
+    {
+      "doi": "10.1109/tnet.2023.3285093",
+      "title": "Q-DDCA: Decentralized Dynamic Congestion Avoid Routing in Large-Scale Quantum Networks."
+    },
+    {
+      "doi": "10.1109/tnet.2023.3319441",
+      "title": "TCP FlexiS: A New Approach to Incipient Congestion Detection and Control."
+    },
+    {
+      "doi": "10.1109/tnet.2024.3395356",
+      "title": "When Classic Meets Intelligence: A Hybrid Multipath Congestion Control Framework."
+    },
+    {
+      "doi": "10.1109/tnet.2022.3220225",
+      "title": "A Machine Learning-Based Framework for Dynamic Selection of Congestion Control Algorithms."
+    },
+    {
+      "doi": "10.1109/tnet.2022.3191607",
+      "title": "Efficient Distributed MAC for Dynamic Demands: Congestion and Age Based Designs."
+    },
+    {
+      "doi": "10.1109/tnet.2022.3185105",
+      "title": "RCC: Enabling Receiver-Driven RDMA Congestion Control With Congestion Divide-and-Conquer in Datacenter Networks."
+    },
+    {
+      "doi": "10.1109/tnet.2023.3250484",
+      "title": "Revisiting Congestion Detection in Lossless Networks."
+    },
+    {
+      "doi": "10.1109/tnet.2021.3128384",
+      "title": "A Congestion Control Framework Based on In-Network Resource Pooling."
+    },
+    {
+      "doi": "10.1109/tnet.2022.3161580",
+      "title": "Congestion Control for Cross-Datacenter Networks."
+    },
+    {
+      "doi": "10.1109/tnet.2022.3167713",
+      "title": "DeepCC: Bridging the Gap Between Congestion Control and Applications via Multiobjective Optimization."
+    },
+    {
+      "doi": "10.1109/tnet.2022.3153586",
+      "title": "Demand-Aware Network Design With Minimal Congestion and Route Lengths."
+    },
+    {
+      "doi": "10.1109/tnet.2022.3174731",
+      "title": "Local Fast Rerouting With Low Congestion: A Randomized Approach."
+    },
+    {
+      "doi": "10.1109/tnet.2021.3090174",
+      "title": "Delay-Based Network Utility Maximization Modelling for Congestion Control in Named Data Networking."
+    },
+    {
+      "doi": "10.1109/tnet.2021.3078161",
+      "title": "Model-Agnostic and Efficient Exploration of Numerical Congestion Control State Space of Real-World TCP Implementations."
+    }
+  ]
+}

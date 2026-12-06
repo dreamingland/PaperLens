@@ -126,7 +126,12 @@ async def stream_chat(
 
 
 def parse_json_loose(text: str) -> dict[str, Any]:
-    cleaned = re.sub(r"^```(?:json)?\s*", "", text.strip(), flags=re.IGNORECASE)
+    cleaned = re.sub(
+        r"<think>.*?</think>", "", text.strip(), flags=re.DOTALL | re.IGNORECASE
+    )
+    # An unclosed <think> (truncated reasoning) means the rest is prose.
+    cleaned = re.sub(r"<think>.*$", "", cleaned, flags=re.DOTALL | re.IGNORECASE)
+    cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned.strip(), flags=re.IGNORECASE)
     cleaned = re.sub(r"\s*```$", "", cleaned.strip())
     start = cleaned.find("{")
     end = cleaned.rfind("}")

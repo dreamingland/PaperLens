@@ -34,7 +34,7 @@
 - 找到但标题不匹配：弹窗展示候选，由你确认；
 - 未找到或站点 403：展示失败原因与手动搜索链接。
 
-Unpaywall 需要配置 `PAPERLENS_CONTACT_EMAIL`，未配置时跳过。此功能只在手动点击后运行。
+Unpaywall 需要 `config/api_keys.json` 里的 `contact_email`，未配置时跳过。此功能只在手动点击后运行。
 
 ## 4. 文献发现
 

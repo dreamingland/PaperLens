@@ -1,0 +1,58 @@
+{
+  "query_id": "osdi_sosp_memory_2024",
+  "provenance": "dblp-derived",
+  "needs_review": false,
+  "filter": "conf/osdi+conf/sosp 2024，标题含 memory",
+  "derived_at": "2026-12-06",
+  "size": 12,
+  "items": [
+    {
+      "doi": null,
+      "title": "A Tale of Two Paths: Toward a Hybrid Data Plane for Efficient Far-Memory Applications."
+    },
+    {
+      "doi": "10.1145/3694715.3695951",
+      "title": "Aceso: Achieving Efficient Fault Tolerance in Memory-Disaggregated Key-Value Stores."
+    },
+    {
+      "doi": "10.1145/3694715.3695959",
+      "title": "CHIME: A Cache-Efficient and High-Performance Hybrid Index on Disaggregated Memory."
+    },
+    {
+      "doi": null,
+      "title": "DRust: Language-Guided Distributed Shared Memory with Fine Granularity, Full Transparency, and Ultra Efficiency."
+    },
+    {
+      "doi": "10.1145/3694715.3695943",
+      "title": "Fast & Safe IO Memory Protection."
+    },
+    {
+      "doi": null,
+      "title": "Harvesting Memory-bound CPU Stall Cycles in Software with MSH."
+    },
+    {
+      "doi": null,
+      "title": "Managing Memory Tiers with CXL in Virtualized Environments."
+    },
+    {
+      "doi": null,
+      "title": "Motor: Enabling Multi-Versioning for Distributed Transactions on Disaggregated Memory."
+    },
+    {
+      "doi": null,
+      "title": "Nomad: Non-Exclusive Memory Tiering via Transactional Page Migration."
+    },
+    {
+      "doi": "10.1145/3694715.3695944",
+      "title": "OZZ: Identifying Kernel Out-of-Order Concurrency Bugs with In-Vivo Memory Access Reordering."
+    },
+    {
+      "doi": "10.1145/3694715.3695945",
+      "title": "SWARM: Replicating Shared Disaggregated-Memory Data in No Time."
+    },
+    {
+      "doi": "10.1145/3694715.3695968",
+      "title": "Tiered Memory Management: Access Latency is the Key!"
+    }
+  ]
+}

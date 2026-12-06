@@ -37,6 +37,36 @@ def openalex_request(
     return response.json()
 
 
+def http_reason(exc: BaseException) -> str:
+    """Short reason for degraded-mode warnings: ``HTTP 429: Rate limit
+    exceeded`` for HTTP errors (the API's error field preferred over the raw
+    body, truncated), the exception class name otherwise."""
+    if isinstance(exc, httpx.HTTPStatusError):
+        detail = ""
+        try:
+            payload = exc.response.json()
+            detail = str(payload.get("error") or payload.get("message") or "")
+        except ValueError:
+            detail = ""
+        detail = (detail or (exc.response.text or "")).strip()
+        if len(detail) > 60:
+            detail = detail[:59] + "…"
+        suffix = f": {detail}" if detail else ""
+        return f"HTTP {exc.response.status_code}{suffix}"
+    return type(exc).__name__
+
+
+def budget_exhausted(exc: BaseException) -> bool:
+    """True for OpenAlex 429 "Insufficient budget" replies: the per-UTC-day
+    allowance (keyed or anonymous per-IP) is spent, so every further call
+    fails the same way until midnight — callers trip a per-job breaker."""
+    return (
+        isinstance(exc, httpx.HTTPStatusError)
+        and exc.response.status_code == 429
+        and "insufficient budget" in (exc.response.text or "").casefold()
+    )
+
+
 def normalize_doi(value: str | None) -> str | None:
     if not value:
         return None

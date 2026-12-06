@@ -1,0 +1,170 @@
+{
+  "query_id": "corr_inference_2025",
+  "provenance": "dblp-fts",
+  "needs_review": true,
+  "filter": "journals/corr 2025，FTS LLM+inference，bm25 top-40",
+  "derived_at": "2026-12-06",
+  "size": 40,
+  "items": [
+    {
+      "doi": "10.48550/arxiv.2503.10325",
+      "title": "Collaborative Speculative Inference for Efficient LLM Inference Serving."
+    },
+    {
+      "doi": "10.48550/arxiv.2506.12204",
+      "title": "Semantic Scheduling for LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2507.03619",
+      "title": "Blackbox Dataset Inference for LLM."
+    },
+    {
+      "doi": "10.48550/arxiv.2501.14743",
+      "title": "KVDirect: Distributed Disaggregated LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2507.00507",
+      "title": "LLM-Mesh: Enabling Elastic Sharing for Serverless LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2506.08373",
+      "title": "Draft-based Approximate Inference for LLMs."
+    },
+    {
+      "doi": "10.48550/arxiv.2502.11027",
+      "title": "Diversified Sampling Improves Scaling LLM inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2505.23061",
+      "title": "DINGO: Constrained Inference for Diffusion LLMs."
+    },
+    {
+      "doi": "10.48550/arxiv.2506.21901",
+      "title": "A Survey of LLM Inference Systems."
+    },
+    {
+      "doi": "10.48550/arxiv.2507.05228",
+      "title": "Cascade: Token-Sharded Private LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2510.15152",
+      "title": "Tail-Optimized Caching for LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2504.03360",
+      "title": "Sustainable LLM Inference for Edge AI: Evaluating Quantized LLMs for Energy Efficiency, Output Accuracy, and Inference Latency."
+    },
+    {
+      "doi": "10.48550/arxiv.2502.00922",
+      "title": "Huff-LLM: End-to-End Lossless Compression for Efficient LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2512.22925",
+      "title": "Argus: Token Aware Distributed LLM Inference Optimization."
+    },
+    {
+      "doi": "10.48550/arxiv.2509.25919",
+      "title": "Accelerating LLM Inference with Precomputed Query Storage."
+    },
+    {
+      "doi": "10.48550/arxiv.2502.17728",
+      "title": "LLM Inference Acceleration via Efficient Operation Fusion."
+    },
+    {
+      "doi": "10.48550/arxiv.2511.00576",
+      "title": "FlashEVA: Accelerating LLM inference via Efficient Attention."
+    },
+    {
+      "doi": "10.48550/arxiv.2505.17138",
+      "title": "RAP: Runtime-Adaptive Pruning for LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2505.20438",
+      "title": "HAMburger: Accelerating LLM Inference via Token Smashing."
+    },
+    {
+      "doi": "10.48550/arxiv.2502.14910",
+      "title": "EvoP: Robust LLM Inference via Evolutionary Pruning."
+    },
+    {
+      "doi": "10.48550/arxiv.2502.16706",
+      "title": "DISC: Dynamic Decomposition Improves LLM Inference Scaling."
+    },
+    {
+      "doi": "10.48550/arxiv.2511.16682",
+      "title": "Bench360: Benchmarking Local LLM Inference from 360°."
+    },
+    {
+      "doi": "10.48550/arxiv.2502.04563",
+      "title": "WaferLLM: A Wafer-Scale LLM Inference System."
+    },
+    {
+      "doi": "10.48550/arxiv.2512.23752",
+      "title": "Geometric Scaling of Bayesian Inference in LLMs."
+    },
+    {
+      "doi": "10.48550/arxiv.2504.15303",
+      "title": "High-Throughput LLM inference on Heterogeneous Clusters."
+    },
+    {
+      "doi": "10.48550/arxiv.2511.00125",
+      "title": "Inferring multiple helper Dafny assertions with LLMs."
+    },
+    {
+      "doi": "10.48550/arxiv.2502.08773",
+      "title": "Universal Model Routing for Efficient LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2511.04477",
+      "title": "Enabling Dynamic Sparsity in Quantized LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2507.18007",
+      "title": "Cloud Native System for LLM Inference Serving."
+    },
+    {
+      "doi": "10.48550/arxiv.2503.01704",
+      "title": "DILEMMA: Joint LLM Quantization and Distributed LLM Inference Over Edge Computing Systems."
+    },
+    {
+      "doi": "10.48550/arxiv.2509.15515",
+      "title": "LLM Cache Bandit Revisited: Addressing Query Heterogeneity for Cost-Effective LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2503.02236",
+      "title": "VQ-LLM: High-performance Code Generation for Vector Quantization Augmented LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2509.26182",
+      "title": "Parallax: Efficient LLM Inference Service over Decentralized Environment."
+    },
+    {
+      "doi": "10.48550/arxiv.2506.11578",
+      "title": "Collaborative LLM Inference via Planning for Efficient Reasoning."
+    },
+    {
+      "doi": "10.48550/arxiv.2510.13668",
+      "title": "Adaptive Rescheduling in Prefill-Decode Disaggregated LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2502.09419",
+      "title": "On multi-token prediction for efficient LLM inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2510.14392",
+      "title": "FairBatching: Fairness-Aware Batch Formation for LLM Inference."
+    },
+    {
+      "doi": "10.48550/arxiv.2502.11880",
+      "title": "Bitnet.cpp: Efficient Edge Inference for Ternary LLMs."
+    },
+    {
+      "doi": "10.48550/arxiv.2507.23035",
+      "title": "KLLM: Fast LLM Inference with K-Means Quantization."
+    },
+    {
+      "doi": "10.48550/arxiv.2507.09019",
+      "title": "On Evaluating Performance of LLM Inference Serving Systems."
+    }
+  ]
+}
