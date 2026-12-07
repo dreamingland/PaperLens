@@ -61,7 +61,7 @@ from app.services.openalex import (
     filter_safe as _filter_safe,
     normalize_doi as _normalize_doi,
     openalex_request as _openalex_request,
-    http_reason as _openalex_http_reason,
+    http_reason as _http_reason,
     budget_exhausted as _openalex_budget_exhausted,
     to_int as _to_int,
 )
@@ -103,6 +103,9 @@ DBLP_TITLE_HITS = 50  # Regime B DBLP FTS supplement size
 DBLP_TITLE_HITS_BPRIME = 200
 ENRICH_DOI_BATCH = 50  # OpenAlex doi-filter hard limit per call
 S2_ENRICH_BATCH = 500  # S2 /paper/batch hard limit per POST (§7.3 cascade hop)
+# Crossref 摘要兜底批的重试退避：50-DOI filter 查询是 Crossref 最慢的形状
+# 之一（基线 5-6 s，偶发 5xx/超时），一次短退避重试挡住瞬时抖动。
+CROSSREF_TAIL_BACKOFF_S = 2.0
 ENRICH_TITLE_LOOKUPS = 40  # no-DOI title matching cap (§7.3: Selector Top-40 only)
 ENRICH_WORKERS = 4  # parallel title-match workers; cache writes stay main-thread
 SELECTOR_BATCH = 20  # candidates per Selector LLM call (§14.2)
@@ -1962,7 +1965,7 @@ def _enrich_candidates(
             payloads = _openalex_by_dois(client, chunk)
         except (httpx.HTTPError, ValueError) as exc:
             ctx.warnings.append(
-                f"OpenAlex 批量富集失败（{_openalex_http_reason(exc)}），已跳过该批"
+                f"OpenAlex 批量富集失败（{_http_reason(exc)}），已跳过该批"
             )
             break
         for position, candidate in enumerate(candidates):
@@ -2004,10 +2007,24 @@ def _enrich_candidates(
             tail_dois.append(doi)
     for start in range(0, len(tail_dois), ENRICH_DOI_BATCH):
         chunk = tail_dois[start : start + ENRICH_DOI_BATCH]
-        try:
-            payloads = _crossref.works_by_dois(client, chunk)
-        except (httpx.HTTPError, ValueError):
-            ctx.warnings.append("Crossref 摘要补全失败，已跳过该批")
+        payloads: dict[str, dict[str, Any]] = {}
+        failed: Exception | None = None
+        for attempt in range(2):  # 一次重试，需给退避留足 deadline 余量
+            try:
+                payloads = _crossref.works_by_dois(client, chunk)
+                failed = None
+                break
+            except (httpx.HTTPError, ValueError) as exc:
+                failed = exc
+                if (
+                    attempt == 0
+                    and time.monotonic() + CROSSREF_TAIL_BACKOFF_S < deadline
+                ):
+                    time.sleep(CROSSREF_TAIL_BACKOFF_S)
+        if failed is not None:
+            ctx.warnings.append(
+                f"Crossref 摘要补全失败（{_http_reason(failed)}），已跳过该批"
+            )
             break
         for position, candidate in enumerate(candidates):
             payload = payloads.get(candidate.get("doi") or "")

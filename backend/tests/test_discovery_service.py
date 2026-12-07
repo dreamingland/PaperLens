@@ -999,6 +999,8 @@ def _run_job(
     plan_payload=None,
     query="从 INFOCOM 2026 找智能体工作",
     openalex_by_dois=None,
+    s2_by_dois=None,
+    crossref_works=None,
     mode="quick",
     crawler=None,
     followup=None,
@@ -1015,7 +1017,10 @@ def _run_job(
     )
     monkeypatch.setattr(ds, "_title_match_openalex", lambda _client, _item: None)
     monkeypatch.setattr(ds, "_arxiv_by_ids", lambda _client, _ids: {})
-    monkeypatch.setattr(ds._crossref, "works_by_dois", lambda _client, _dois: {})
+    monkeypatch.setattr(ds, "_s2_by_dois", s2_by_dois or (lambda _client, _dois: {}))
+    monkeypatch.setattr(
+        ds._crossref, "works_by_dois", crossref_works or (lambda _client, _dois: {})
+    )
     # Phase 2c: the agent loop stays off unless a test opts in via mode +
     # its own discovery_agent stubs (crawler/followup default to "unavailable").
     monkeypatch.setattr(da, "crawler_subqueries", crawler or (lambda *a, **k: None))
@@ -1521,6 +1526,75 @@ def test_run_discovery_job_v2_enriches_and_reports_funnel(monkeypatch):
     top = result["candidates"][0]
     assert top["abstract"] == "filled abstract"
     assert top["citation_count"] == 7
+
+
+def test_crossref_tail_retries_transient_failure(monkeypatch):
+    monkeypatch.setattr(ds, "CROSSREF_TAIL_BACKOFF_S", 0)
+    calls = {"n": 0}
+
+    def flaky(_client, _dois):
+        calls["n"] += 1
+        if calls["n"] == 1:
+            raise httpx.ReadTimeout("crossref tail flake")
+        return {"10.9999/unit.tail": {"abstract": "tail abstract", "citation_count": 3}}
+
+    job, result = _run_job(
+        monkeypatch,
+        [
+            (
+                "dblp",
+                "DBLP",
+                lambda _client, _ctx: [
+                    _candidate(
+                        "Tail Paper", "dblp",
+                        doi="10.9999/unit.tail", abstract=None, citation_count=None,
+                    )
+                ],
+            )
+        ],
+        openalex_by_dois=lambda _client, _dois: {},
+        s2_by_dois=lambda _client, _dois: {},
+        crossref_works=flaky,
+    )
+    assert job["status"] == "succeeded"
+    assert calls["n"] == 2  # 首次失败后重试了一次
+    assert not any("Crossref" in w for w in result["warnings"])
+    assert result["candidates"][0]["abstract"] == "tail abstract"
+
+
+def test_crossref_tail_failure_warns_with_reason(monkeypatch):
+    monkeypatch.setattr(ds, "CROSSREF_TAIL_BACKOFF_S", 0)
+    calls = {"n": 0}
+
+    def broken(_client, _dois):
+        calls["n"] += 1
+        raise httpx.ConnectError("crossref down")
+
+    job, result = _run_job(
+        monkeypatch,
+        [
+            (
+                "dblp",
+                "DBLP",
+                lambda _client, _ctx: [
+                    _candidate(
+                        "Tail Paper Fail", "dblp",
+                        doi="10.9999/unit.tailfail", abstract=None, citation_count=None,
+                    )
+                ],
+            )
+        ],
+        openalex_by_dois=lambda _client, _dois: {},
+        s2_by_dois=lambda _client, _dois: {},
+        crossref_works=broken,
+    )
+    assert job["status"] == "succeeded"
+    assert calls["n"] == 2  # 重试仍失败才放弃
+    assert any(
+        "Crossref 摘要补全失败" in w and "ConnectError" in w for w in result["warnings"]
+    )
+    # 论文仍展示，只是缺摘要——兜底失败不影响结果返回
+    assert result["candidates"][0]["abstract"] is None
 
 
 def test_run_discovery_job_legacy_pipeline_skips_enrichment(monkeypatch):
