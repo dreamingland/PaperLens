@@ -71,6 +71,10 @@ USER_AGENT = "PaperLens/0.1 (local literature assistant)"
 HTTP_TIMEOUT = 25.0
 DISCOVERY_MAX_RERANK = 40
 DISCOVERY_MAX_DISPLAY = 25
+# 2026-12-07 用户设定：均衡精判池加宽到 100、展示扩到 50——展示翻倍的同时
+# 精判池给 Selector 留出约 2× 的筛选空间（quick 维持 40/25，deep 200/200）。
+BALANCED_MAX_RERANK = 100
+BALANCED_MAX_DISPLAY = 50
 # Deep mode opts into a recall-first funnel (§8.4/§13): a much wider pool is
 # judged and everything judged relevant is displayed (display cap = rerank
 # cap), so the Selector pool is the only count-based truncation; the §13
@@ -2676,6 +2680,9 @@ def _discovery_caps(mode: str) -> tuple[int, int]:
         # shown, and the wall-clock deadline is the backstop.
         rerank = config.DISCOVERY_TOPN or DEEP_MAX_RERANK
         return rerank, rerank
+    if mode == "balanced":
+        # TOPN 仍只覆盖精判池；展示上限固定 50。
+        return config.DISCOVERY_TOPN or BALANCED_MAX_RERANK, BALANCED_MAX_DISPLAY
     return config.DISCOVERY_TOPN or DISCOVERY_MAX_RERANK, DISCOVERY_MAX_DISPLAY
 
 
@@ -2744,9 +2751,9 @@ def _display_sort_key(candidate: dict[str, Any]) -> tuple[int, int, int]:
     return (-band, -(int(year) if isinstance(year, (int, float)) else 0), rank)
 
 
-def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mode: str = "balanced") -> None:
+def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mode: str = "deep") -> None:
     if mode not in MODE_DEADLINE_FACTORS:
-        mode = "balanced"
+        mode = "deep"
     v2 = config.DISCOVERY_PIPELINE != "legacy"
     job_start = time.monotonic()
     deadline = job_start + config.DISCOVERY_DEADLINE_SECONDS

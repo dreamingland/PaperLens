@@ -43,7 +43,7 @@ from app.services.venues import load_registry
 SCHEMA_VERSION = "1"
 RECORD_TAGS = {"inproceedings", "article"}
 _INSERT_BATCH = 2000
-_PROGRESS_EVERY = 200_000
+_PROGRESS_EVERY = 25_000  # parse-progress tick（此前 200k，前 30 s 进度条不动）
 _QUERY_TOKEN_RE = re.compile(r"[a-z0-9]{2,}")
 _FTS_QUERY_LIMIT = 500
 _ENUMERATE_LIMIT = 5000
@@ -99,7 +99,7 @@ class BuildReport:
     etag: str | None = None
     dump_date: str | None = None
     built_at: str = ""
-    mode: str = "full"  # "full" (fresh rebuild) | "incremental" (mdate diff)
+    mode: str = "full"  # "full" | "incremental" (mdate diff) | "unchanged" (ETag hit)
     inserted: int = 0
     updated: int = 0
     deleted: int = 0
@@ -334,14 +334,38 @@ def build(
     """
     scope = (scope or DBLP_INDEX_SCOPE).strip() or DBLP_INDEX_SCOPE
     dump_path = Path(dump_path or DBLP_DUMP_PATH)
+    started = time.monotonic()
+    built_at = _now_iso()
+
+    # ETag 与现有索引一致 ⇒ dump 内容不可能有变化（DBLP 只发全量快照，
+    # 同一 ETag 即同一字节）。跳过整个流式解析比对——dump 文件甚至无需在盘
+    # （每次成功建库后即清理）。mode 记 "unchanged" 供调用方区分消息。
+    if not force_full and etag and _incremental_ready(scope):
+        db = _connect_ro()
+        if db is not None:
+            try:
+                meta = _read_meta(db)
+            finally:
+                db.close()
+            if meta.get("etag") == etag:
+                kept = int(meta.get("record_count") or 0)
+                return BuildReport(
+                    scope=scope,
+                    dump_records=int(meta.get("dump_records") or kept),
+                    kept=kept,
+                    duration_s=round(time.monotonic() - started, 1),
+                    etag=etag,
+                    dump_date=meta.get("dump_date"),
+                    built_at=built_at,
+                    mode="unchanged",
+                )
+
     if not dump_path.exists():
         raise FileNotFoundError(f"DBLP dump not found: {dump_path}")
     if scope not in {"catalog", "all"}:
         raise ValueError(f"unknown scope: {scope}")
 
     _check_no_entities(dump_path)
-    started = time.monotonic()
-    built_at = _now_iso()
     DBLP_INDEX_PATH.parent.mkdir(parents=True, exist_ok=True)
 
     if not force_full and _incremental_ready(scope):

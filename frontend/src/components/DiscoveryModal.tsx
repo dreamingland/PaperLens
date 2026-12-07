@@ -266,7 +266,7 @@ export function DiscoveryModal({ open, onClose, onImported }: Props) {
   const { message } = App.useApp();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [input, setInput] = useState("");
-  const [mode, setMode] = useState<DiscoveryRunMode>("balanced");
+  const [mode, setMode] = useState<DiscoveryRunMode>("deep");
   const [selected, setSelected] = useState<Record<string, string[]>>({});
   const [imported, setImported] = useState<Record<string, string[]>>({});
   const [relevanceByEntry, setRelevanceByEntry] = useState<

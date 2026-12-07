@@ -1894,7 +1894,7 @@ def test_mode_quick_skips_crawler_and_reports_mode(monkeypatch):
     assert {step["action"] for step in result["trace"]} >= {"plan", "select"}
 
 
-def test_run_job_invalid_mode_falls_back_to_balanced(monkeypatch):
+def test_run_job_invalid_mode_falls_back_to_deep(monkeypatch):
     def source(client, ctx):
         return [_candidate("Any Paper", "openalex")]
 
@@ -1902,7 +1902,7 @@ def test_run_job_invalid_mode_falls_back_to_balanced(monkeypatch):
         monkeypatch, [("openalex", "OpenAlex", source)], plan_payload=_b_plan(),
         mode="hyper",
     )
-    assert result["mode"] == "balanced"
+    assert result["mode"] == "deep"
 
 
 def test_mode_balanced_runs_crawler_subqueries(monkeypatch):
@@ -2177,7 +2177,7 @@ def test_deep_mode_selector_pool_is_the_only_cap(monkeypatch):
     assert len(result["candidates"]) == 200
 
 
-def test_balanced_mode_still_caps_at_25(monkeypatch):
+def test_balanced_mode_caps_at_50(monkeypatch):
     job, result = _run_job(
         monkeypatch,
         [("dblp", "DBLP", _many_candidates(60))],
@@ -2185,15 +2185,17 @@ def test_balanced_mode_still_caps_at_25(monkeypatch):
         mode="balanced",
     )
     assert job["status"] == "succeeded"
-    assert result["funnel"]["selector_input"] == 40
-    assert len(result["candidates"]) == 25
+    # 精判池 100 > 供给 60：全部进 Selector；展示截到新上限 50。
+    assert result["funnel"]["selector_input"] == 60
+    assert len(result["candidates"]) == 50
 
 
 def test_discovery_caps_and_topn_override(monkeypatch):
     monkeypatch.setattr(ds.config, "DISCOVERY_TOPN", 0)
     assert ds._discovery_caps("quick") == (40, 25)
-    assert ds._discovery_caps("balanced") == (40, 25)
+    assert ds._discovery_caps("balanced") == (100, 50)
     assert ds._discovery_caps("deep") == (200, 200)
     monkeypatch.setattr(ds.config, "DISCOVERY_TOPN", 120)
     assert ds._discovery_caps("deep") == (120, 120)
-    assert ds._discovery_caps("balanced") == (120, 25)
+    # TOPN 只覆盖精判池：均衡展示上限保持 50。
+    assert ds._discovery_caps("balanced") == (120, 50)

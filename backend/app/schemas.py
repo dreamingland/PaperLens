@@ -45,7 +45,7 @@ class DiscoverySearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     history: list[DiscoveryHistoryMessage] = Field(default_factory=list, max_length=10)
     # 2c（§10）：快速/均衡/深入；仅影响 Regime B 的 agent 循环与时间预算。
-    mode: Literal["quick", "balanced", "deep"] = "balanced"
+    mode: Literal["quick", "balanced", "deep"] = "deep"
 
 
 class DiscoveryImportItem(BaseModel):

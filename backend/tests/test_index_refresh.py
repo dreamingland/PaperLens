@@ -108,6 +108,11 @@ def test_worker_builds_and_completes_job(isolated, monkeypatch):
     def fake_ensure_dump(**kwargs):
         return {"etag": '"abc-etag"', "size": 1, "last_modified": "Sat, 05 Dec 2026", "url": "u"}
 
+    monkeypatch.setattr(
+        index_refresh.dblp_dump,
+        "head_dump",
+        lambda: {"etag": '"abc-etag"', "size": 1, "last_modified": "Sat, 05 Dec 2026", "url": "u"},
+    )
     monkeypatch.setattr(index_refresh.dblp_dump, "ensure_dump", fake_ensure_dump)
     index_refresh._refresh_worker(job_id)
 
@@ -129,6 +134,12 @@ def test_worker_failure_lands_on_job(isolated, monkeypatch):
     with db_session() as conn:
         job_id = create_job(conn, None, "venue_index_build")
 
+    monkeypatch.setattr(
+        index_refresh.dblp_dump,
+        "head_dump",
+        lambda: {"etag": '"abc-etag"', "size": 1, "last_modified": "Sat, 05 Dec 2026", "url": "u"},
+    )
+
     def failing_ensure_dump(**kwargs):
         raise RuntimeError("host unreachable")
 
@@ -138,6 +149,58 @@ def test_worker_failure_lands_on_job(isolated, monkeypatch):
     assert row["status"] == "failed"
     assert "host unreachable" in row["error"]
     assert not index_refresh._pidfile().exists()
+
+
+def test_worker_skips_when_etag_unchanged(isolated, monkeypatch):
+    """远端 ETag 与索引一致：不下载、不建库，秒级完成并如实报「已是最新」。"""
+    init_db()
+    from app.services.jobs import create_job
+
+    # 第一轮：正常构建出带 ETag 的索引（同 test_worker_builds… 的桩）。
+    with db_session() as conn:
+        job_id = create_job(conn, None, "venue_index_build")
+    helpers._write_dump(venue_index.DBLP_DUMP_PATH, helpers.TINY_XML)
+    monkeypatch.setattr(
+        index_refresh.dblp_dump,
+        "head_dump",
+        lambda: {"etag": '"abc-etag"', "size": 1, "last_modified": "Sat, 05 Dec 2026", "url": "u"},
+    )
+
+    def fake_ensure_dump(**kwargs):
+        return {"etag": '"abc-etag"', "size": 1, "last_modified": "Sat, 05 Dec 2026", "url": "u"}
+
+    monkeypatch.setattr(index_refresh.dblp_dump, "ensure_dump", fake_ensure_dump)
+    index_refresh._refresh_worker(job_id)
+    assert _job_row(job_id)["status"] == "completed"
+
+    # 第二轮：ETag 未变 → 跳过；ensure_dump 若被调用即为失败。
+    with db_session() as conn:
+        job_id2 = create_job(conn, None, "venue_index_build")
+
+    def no_download(**kwargs):
+        raise AssertionError("unchanged ETag must not download")
+
+    monkeypatch.setattr(index_refresh.dblp_dump, "ensure_dump", no_download)
+    index_refresh._refresh_worker(job_id2)
+    row = _job_row(job_id2)
+    assert row["status"] == "completed"
+    assert row["stage"] == "done"
+    assert "已是最新" in row["message"]
+    assert "unchanged" in row["result_json"]
+
+
+def test_build_skips_when_etag_unchanged(isolated):
+    """build 层的 ETag 短路：dump 文件无需在盘；ETag 变化回落正常路径。"""
+    dump_path = venue_index.DBLP_DUMP_PATH
+    helpers._write_dump(dump_path, helpers.TINY_XML)
+    report = venue_index.build(etag='"same-etag"')
+    assert report.mode == "full"
+    dump_path.unlink()
+    unchanged = venue_index.build(etag='"same-etag"')
+    assert unchanged.mode == "unchanged"
+    assert unchanged.kept == report.kept
+    with pytest.raises(FileNotFoundError):
+        venue_index.build(etag='"other-etag"')
 
 
 def test_fetch_lock_is_exclusive(isolated):

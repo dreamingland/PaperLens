@@ -151,17 +151,43 @@ def _refresh_worker(job_id: str) -> None:
 
     try:
         with dblp_dump.fetch_lock():
-            _update(status="running", stage="download", message="正在下载 DBLP dump…", started=True)
+            # 先 HEAD 远端 ETag：与现有索引一致 ⇒ dump 内容零变化，整个
+            # 下载+建库全部跳过（2026-12-06：此前未变也全量重解析 8.5M 条，
+            # 且显示误导性的「下载完成/构建完成」）。手动刷新由此变成
+            # 秒级「检查更新」。
+            _update(status="running", stage="check", progress=1, message="检查 DBLP dump 更新…", started=True)
+            head = dblp_dump.head_dump()
+            index_state = venue_index.status()
+            wanted_scope = (venue_index.DBLP_INDEX_SCOPE or "all").strip() or "all"
+            if (
+                index_state.get("status") == "ready"
+                and index_state.get("etag")
+                and index_state.get("etag") == head.get("etag")
+                and index_state.get("scope") == wanted_scope
+            ):
+                _update(
+                    status="completed",
+                    stage="done",
+                    progress=100,
+                    message="DBLP 索引已是最新（dump ETag 未变化），无需下载与建库",
+                    result={"mode": "unchanged", "etag": head.get("etag")},
+                    finished=True,
+                )
+                return
+
+            note = ""
 
             def on_download(fraction: float, message: str) -> None:
+                nonlocal note
+                note = message
                 _update(stage="download", progress=max(1, min(49, int(fraction * 49))), message=message)
 
-            head = dblp_dump.ensure_dump(on_progress=on_download)
-            _update(stage="parse", progress=50, message="dump 下载完成，开始解析建库…")
+            head = dblp_dump.ensure_dump(on_progress=on_download, head=head)
+            _update(stage="parse", progress=50, message=f"{note or 'dump 就绪'}，开始比对建库…")
 
             def on_parse(seen: int, kept: int) -> None:
                 pct = 50 + min(45, int(seen / 10_000_000 * 45))
-                _update(stage="parse", progress=pct, message=f"解析中（已处理 {seen:,} 条）…")
+                _update(stage="parse", progress=pct, message=f"比对中（已处理 {seen:,} 条）…")
 
             report = venue_index.build(
                 etag=head.get("etag"),
@@ -169,11 +195,20 @@ def _refresh_worker(job_id: str) -> None:
                 progress=on_parse,
             )
         _cleanup_dump()
+        if report.mode == "unchanged":
+            message = "DBLP 索引已是最新（dump 无变更），跳过重建"
+        elif report.mode == "incremental":
+            message = (
+                f"DBLP 索引增量更新完成（新增 {report.inserted:,} / 更新 {report.updated:,}"
+                f" / 删除 {report.deleted:,}，共 {report.kept:,} 条）"
+            )
+        else:
+            message = f"DBLP 索引构建完成（{report.kept:,} 条）"
         _update(
             status="completed",
             stage="done",
             progress=100,
-            message=f"DBLP 索引构建完成（{report.kept:,} 条）",
+            message=message,
             result=report.as_dict(),
             finished=True,
         )

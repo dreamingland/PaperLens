@@ -226,27 +226,45 @@ def _download_dump(
     return head
 
 
+def head_dump() -> dict[str, str]:
+    """HEAD the dump across hosts; returns ``etag``/``size``/``last_modified``.
+
+    Public helper so refresh workers can short-circuit on an unchanged ETag
+    before touching the dump file at all."""
+    with httpx.Client(
+        headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT, follow_redirects=True
+    ) as client:
+        for url in DUMP_HOSTS:
+            try:
+                return _head_dump(client, url)
+            except RuntimeError as exc:
+                print(f"host {url} unavailable: {exc}", flush=True)
+    raise RuntimeError("no DBLP dump host reachable")
+
+
 def ensure_dump(
     *,
     force: bool = False,
     segments: int = DEFAULT_SEGMENTS,
     on_progress: ProgressCallback | None = None,
+    head: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """Make sure the dump at ``DBLP_DUMP_PATH`` matches the current remote
-    ETag; returns its HEAD info (``etag`` / ``size`` / ``last_modified``)."""
+    ETag; returns its HEAD info (``etag`` / ``size`` / ``last_modified``).
+    ``head`` (from :func:`head_dump`) skips the repeated HEAD round-trip."""
     dest = DBLP_DUMP_PATH
     with httpx.Client(
         headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT, follow_redirects=True
     ) as client:
-        head = None
-        for url in DUMP_HOSTS:
-            try:
-                head = _head_dump(client, url)
-                break
-            except RuntimeError as exc:
-                print(f"host {url} unavailable: {exc}", flush=True)
         if head is None:
-            raise RuntimeError("no DBLP dump host reachable")
+            for url in DUMP_HOSTS:
+                try:
+                    head = _head_dump(client, url)
+                    break
+                except RuntimeError as exc:
+                    print(f"host {url} unavailable: {exc}", flush=True)
+            if head is None:
+                raise RuntimeError("no DBLP dump host reachable")
         sidecar = _read_sidecar(dest)
         if not force and dest.exists() and sidecar.get("etag") == head["etag"]:
             print(f"reusing existing dump {dest} (etag {head['etag']})", flush=True)
