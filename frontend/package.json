@@ -4,10 +4,10 @@
   "version": "0.1.0",
   "description": "PaperLens web frontend",
   "license": "AGPL-3.0-or-later",
-  "homepage": "https://github.com/MICROBLOCK-RUC-INFO/paperlens",
+  "homepage": "https://github.com/dreamingland/paperlens",
   "repository": {
     "type": "git",
-    "url": "https://github.com/MICROBLOCK-RUC-INFO/paperlens.git"
+    "url": "git@github.com:dreamingland/paperlens.git"
   },
   "type": "module",
   "scripts": {

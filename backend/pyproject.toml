@@ -30,9 +30,9 @@ dev = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/MICROBLOCK-RUC-INFO/paperlens"
-Repository = "https://github.com/MICROBLOCK-RUC-INFO/paperlens"
-Issues = "https://github.com/MICROBLOCK-RUC-INFO/paperlens/issues"
+Homepage = "https://github.com/dreamingland/paperlens"
+Repository = "https://github.com/dreamingland/paperlens"
+Issues = "https://github.com/dreamingland/paperlens/issues"
 
 [tool.setuptools.packages.find]
 include = ["app*"]
