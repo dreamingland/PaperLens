@@ -1562,6 +1562,11 @@ select.sel:focus {
   background: var(--accent-dark);
 }
 
+/* .search-shell button 的 color:inherit 特异性更高，激活态图标显式压回白色 */
+.search-shell .send:not(:disabled) {
+  color: var(--on-accent);
+}
+
 .send:disabled {
   background: var(--surface-3);
   color: var(--faint);

@@ -813,18 +813,23 @@ def test_arxiv_search_skips_regime_a_and_bounds_by_date(monkeypatch):
 
     class FakeClient:
         def __init__(self):
-            self.params = None
+            self.queries = []
 
         def get(self, url, params=None):
-            self.params = params
+            self.queries.append(params)
             return FakeResponse()
 
     with pytest.raises(ds.SourceSkipped):
         ds._arxiv_search(None, ds.SearchContext(query="q", keywords=["agent"], venues=[_venue("ICSE")], regime="A"))
+    monkeypatch.setattr(ds, "ARXIV_REQUEST_INTERVAL_S", 0)
     client = FakeClient()
     ds._arxiv_search(client, ds.SearchContext(query="q", keywords=["agent", "LLM"], year_from=2023, year_to=2025))
-    assert client.params["search_query"] == 'all:"agent" AND all:"LLM" AND submittedDate:[202301010000 TO 202512312359]'
-    assert client.params["max_results"] == 25
+    # 空 feed 按阶梯降档：AND 全词 → 锚词 AND 其余词 OR 组 → 锚词单独；
+    # 年份过滤始终挂在整条查询末尾（OR 组已加括号，AND 优先级高于 OR）
+    assert client.queries[0]["search_query"] == 'all:"agent" AND all:"LLM" AND submittedDate:[202301010000 TO 202512312359]'
+    assert client.queries[1]["search_query"] == 'all:"agent" AND (all:"LLM") AND submittedDate:[202301010000 TO 202512312359]'
+    assert client.queries[2]["search_query"] == 'all:"agent" AND submittedDate:[202301010000 TO 202512312359]'
+    assert client.queries[0]["max_results"] == 25
 
 
 def test_rerank_prompt_carries_constraints_and_year_range(monkeypatch):
@@ -1626,6 +1631,114 @@ def test_arxiv_venue_preprints_filters_by_venue_and_year(monkeypatch):
     assert [row["title"] for row in rows] == ["Matched Preprint Title"]
     assert rows[0]["preprint_of_venue"] == "ICSE"
     assert rows[0]["arxiv_id"] == "2401.00001"
+
+
+def _arxiv_feed_one(title: str, arxiv_id: str, year: int) -> str:
+    return f"""<?xml version="1.0" encoding="UTF-8"?>
+    <feed xmlns="http://www.w3.org/2005/Atom" xmlns:arxiv="http://arxiv.org/schemas/atom">
+      <entry><id>http://arxiv.org/abs/{arxiv_id}v1</id>
+        <title>{title}</title>
+        <published>{year}-05-01T00:00:00Z</published>
+        <summary>abstract of {title}</summary></entry>
+    </feed>"""
+
+
+def test_arxiv_search_relaxes_to_anchor_or_group_when_and_empty(monkeypatch):
+    queries = []
+
+    class FakeResponse:
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def get(self, url, params=None):
+            queries.append(params["search_query"])
+            if len(queries) == 1:
+                # AND 全词精确查询 0 命中（小众交叉主题的真实形态）
+                return FakeResponse('<feed xmlns="http://www.w3.org/2005/Atom"/>')
+            return FakeResponse(
+                _arxiv_feed_one("Coin Mixing Under Regulation", "2501.00001", 2025)
+            )
+
+    monkeypatch.setattr(ds, "ARXIV_REQUEST_INTERVAL_S", 0)
+    ctx = ds.SearchContext(query="q", keywords=["coin mixing", "regulation"])
+    rows = ds._arxiv_search(FakeClient(), ctx)
+    assert len(queries) == 2
+    assert 'all:"coin mixing" AND all:"regulation"' in queries[0]
+    # 第二级：锚词取最长的短语（coin mixing），其余词降档为 OR 组
+    assert queries[1].startswith('all:"coin mixing" AND (')
+    assert 'all:"regulation"' in queries[1]
+    assert [row["title"] for row in rows] == ["Coin Mixing Under Regulation"]
+    assert rows[0]["arxiv_id"] == "2501.00001"
+
+
+def test_arxiv_search_relaxes_to_anchor_alone_when_group_empty(monkeypatch):
+    queries = []
+
+    class FakeResponse:
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def get(self, url, params=None):
+            queries.append(params["search_query"])
+            if " AND " in params["search_query"]:
+                # 前两级（AND 全词、锚词+OR 组）都 0 命中
+                return FakeResponse('<feed xmlns="http://www.w3.org/2005/Atom"/>')
+            return FakeResponse(
+                _arxiv_feed_one("Coin Mixing Survey", "2503.00003", 2025)
+            )
+
+    monkeypatch.setattr(ds, "ARXIV_REQUEST_INTERVAL_S", 0)
+    ctx = ds.SearchContext(query="q", keywords=["coin mixing", "regulation"])
+    rows = ds._arxiv_search(FakeClient(), ctx)
+    assert len(queries) == 3
+    assert queries[0] == 'all:"coin mixing" AND all:"regulation"'
+    assert queries[1] == 'all:"coin mixing" AND (all:"regulation")'
+    assert queries[2] == 'all:"coin mixing"'
+    assert [row["title"] for row in rows] == ["Coin Mixing Survey"]
+    assert rows[0]["arxiv_id"] == "2503.00003"
+
+
+def test_arxiv_search_keeps_and_when_it_hits(monkeypatch):
+    monkeypatch.setattr(ds, "ARXIV_REQUEST_INTERVAL_S", 0)
+    queries = []
+
+    class FakeResponse:
+        def __init__(self, text):
+            self.text = text
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def get(self, url, params=None):
+            queries.append(params["search_query"])
+            return FakeResponse(
+                _arxiv_feed_one("Threshold Encryption", "2502.00002", 2024)
+            )
+
+    ctx = ds.SearchContext(query="q", keywords=["threshold encryption", "committee"])
+    rows = ds._arxiv_search(FakeClient(), ctx)
+    assert len(queries) == 1
+    assert 'all:"threshold encryption" AND all:"committee"' in queries[0]
+    assert rows[0]["arxiv_id"] == "2502.00002"
+
+
+def test_arxiv_throttle_enforces_interval(monkeypatch):
+    # 闸门串行化：第二次调用必须等满间隔（锁内睡眠），并行子查询共享同一闸门
+    monkeypatch.setattr(ds, "ARXIV_REQUEST_INTERVAL_S", 0.3)
+    ds._arxiv_throttle()
+    first = time.monotonic()
+    ds._arxiv_throttle()
+    second = time.monotonic()
+    assert second - first >= 0.25
 
 
 def test_run_discovery_job_v2_enriches_and_reports_funnel(monkeypatch):

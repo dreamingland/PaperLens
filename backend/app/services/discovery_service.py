@@ -145,6 +145,21 @@ SUB_QUERY_SOURCE_KEYS = {"dblp_titles", "openalex", "semantic_scholar"}
 S2_SEARCH_URL = "https://api.semanticscholar.org/graph/v1/paper/search"
 S2_BATCH_URL = "https://api.semanticscholar.org/graph/v1/paper/batch"
 ARXIV_API = "https://export.arxiv.org/api/query"
+# arXiv API 要求请求间隔 ≥3 s（超速会 429）。
+ARXIV_REQUEST_INTERVAL_S = 3.1
+_ARXIV_RATE_LOCK = threading.Lock()
+_ARXIV_LAST_REQUEST = 0.0
+
+
+def _arxiv_throttle() -> None:
+    """全局 arXiv 礼节间隔：任何请求前确保距上一次 ≥3.1 s。锁内睡眠把
+    并发请求串行成 1 次/3.1 秒，阶梯降档与并行子查询共享同一闸门。"""
+    global _ARXIV_LAST_REQUEST
+    with _ARXIV_RATE_LOCK:
+        wait = ARXIV_REQUEST_INTERVAL_S - (time.monotonic() - _ARXIV_LAST_REQUEST)
+        if wait > 0:
+            time.sleep(wait)
+        _ARXIV_LAST_REQUEST = time.monotonic()
 
 ARXIV_ID_RE = re.compile(r"(\d{4}\.\d{4,5})(v\d+)?")
 ATOM_NS = {"atom": "http://www.w3.org/2005/Atom", "arxiv": "http://arxiv.org/schemas/atom"}
@@ -1348,19 +1363,50 @@ def _arxiv_search(client: httpx.Client, ctx: SearchContext) -> list[dict[str, An
     keywords = [keyword for keyword in ctx.keywords if keyword][:4]
     if not keywords:
         raise SourceSkipped("缺少检索关键词")
-    query = " AND ".join(f'all:"{_filter_safe(keyword)}"' for keyword in keywords)
-    if ctx.year_from is not None or ctx.year_to is not None:
-        query += _arxiv_date_filter(ctx)
-    response = client.get(
-        ARXIV_API,
-        params={"search_query": query, "sortBy": "relevance", "max_results": 25},
+
+    def _fetch(query: str) -> list[dict[str, Any]]:
+        _arxiv_throttle()
+        response = client.get(
+            ARXIV_API,
+            params={"search_query": query, "sortBy": "relevance", "max_results": 25},
+        )
+        response.raise_for_status()
+        return [
+            candidate
+            for candidate in _candidates_from_arxiv_feed(response.text)
+            if ctx.in_year_range(candidate.get("year"))
+        ]
+
+    year_suffix = (
+        _arxiv_date_filter(ctx)
+        if (ctx.year_from is not None or ctx.year_to is not None)
+        else ""
     )
-    response.raise_for_status()
-    return [
-        candidate
-        for candidate in _candidates_from_arxiv_feed(response.text)
-        if ctx.in_year_range(candidate.get("year"))
+    # 小众交叉主题下全词 AND 在 arXiv 元数据里常常凑不出一篇同时命中的论文
+    # （2026-12-09 探针实测："coin mixing" 单词 7 条，加 AND regulation 即 0 条，
+    # 当日 27 次尝试 26 次空）。降档阶梯：锚词 AND 其余词的 OR 组 → 锚词单独。
+    # 锚词取最长的短语（更具体），避免泛词锁死结果；纯 OR 全组实测会被泛词
+    # 淹没（regulation 一词 25 条全是无关论文）。相关性把关交给后续的模型筛选。
+    # OR 组必须整体加括号：Lucene 中 AND 优先级高于 OR，不加括号时年份过滤
+    # 只会作用在最后一个关键词上。请求间隔由 _arxiv_throttle 全局闸门保证。
+    anchor = max(keywords, key=lambda keyword: len(keyword.split()))
+    anchor_phrase = f'all:"{_filter_safe(anchor)}"'
+    rest_phrases = [
+        f'all:"{_filter_safe(keyword)}"'
+        for keyword in keywords
+        if keyword != anchor
     ]
+    queries = [" AND ".join(f'all:"{_filter_safe(keyword)}"' for keyword in keywords)]
+    if rest_phrases:
+        queries.append(f"{anchor_phrase} AND ({' OR '.join(rest_phrases)})")
+    if len(keywords) > 1:
+        queries.append(anchor_phrase)
+    candidates: list[dict[str, Any]] = []
+    for query in queries:
+        candidates = _fetch(query + year_suffix)
+        if candidates:
+            break
+    return candidates
 
 
 # ---------------------------------------------------------------------------
@@ -1550,7 +1596,7 @@ def _arxiv_venue_preprints(client: httpx.Client, ctx: SearchContext) -> list[dic
     )
     for position, venue in enumerate(ctx.venues[:2]):
         if position:
-            time.sleep(3.1)  # arXiv API requires ≥3 s between requests
+            _arxiv_throttle()  # arXiv API requires ≥3 s between requests
         abbr = _filter_safe(venue.abbr)
         if not abbr:
             continue
