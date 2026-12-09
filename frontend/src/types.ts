@@ -429,3 +429,119 @@ export interface DiscoveryFeedbackItem {
 export interface DiscoveryFeedbackResponse {
   recorded: number;
 }
+
+/* ---------- 论文搜索工作台：会话（Phase A 后端） ---------- */
+
+export interface DiscoverySession {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  message_count: number;
+  running: boolean;
+}
+
+export interface DiscoverySessionMessage {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  job_id: string | null;
+  created_at: string;
+  job_status: string | null;
+  /** 任务类型：discovery_search（检索）/ discovery_analysis（追问）。 */
+  job_kind?: string | null;
+}
+
+export interface DiscoverySessionDetail {
+  session: Pick<DiscoverySession, "id" | "title" | "created_at" | "updated_at">;
+  messages: DiscoverySessionMessage[];
+}
+
+/* ---------- 会话内结果分析（§19） ---------- */
+
+/** 召回池条目：n = 编号（与回答里 [n] 对应，已展示条目与界面行号一致）。 */
+export interface DiscoveryPoolEntry {
+  n: number;
+  title: string;
+  authors: string[];
+  abstract: string | null;
+  venue: string | null;
+  venue_name: string | null;
+  year: number | null;
+  doi: string | null;
+  arxiv_id: string | null;
+  url: string | null;
+  pdf_url: string | null;
+  citation_count: number | null;
+  sources: string[];
+  score: number | null;
+  reason: string | null;
+  /** 追问回答里写到这一篇的说明；只有「提到的论文」才有，没有则界面退回 reason。 */
+  note?: string | null;
+  ccf_rank?: string | null;
+  /** 已展示条目才有 cid（与检索结果行的勾选共享状态）。 */
+  cid?: string | null;
+}
+
+export interface DiscoveryFilterConditions {
+  ccf?: string[];
+  year_from?: number;
+  year_to?: number;
+  venue?: string[];
+  author?: string;
+  citations_min?: number;
+  sources?: string[];
+  has_pdf?: boolean;
+  sort?: string;
+  top?: number;
+}
+
+/** 互补范围（当前↔全部）的计数与条目：空结果提示和卡片本地切换用。 */
+export interface DiscoveryFilterOther {
+  scope: "current" | "all";
+  count: number;
+  matched: number[];
+  candidates?: DiscoveryPoolEntry[];
+}
+
+export interface DiscoveryFilterCard {
+  conditions: DiscoveryFilterConditions;
+  scope: "current" | "all";
+  count: number;
+  matched: number[];
+  candidates: DiscoveryPoolEntry[];
+  base_job_id: string;
+  other?: DiscoveryFilterOther;
+}
+
+export interface DiscoveryAnalysisResult {
+  answer: string;
+  cited: number[];
+  cited_papers: DiscoveryPoolEntry[];
+  filter: DiscoveryFilterCard | null;
+  tool_calls: { name: string; arguments: string }[];
+  usage: { prompt_tokens: number; completion_tokens: number; requests: number };
+  pool_job_id: string;
+}
+
+export type DiscoveryTurnRoute = "search" | "analysis";
+
+export interface DiscoveryTurnResponse {
+  job_id: string;
+  session_id: string;
+  route: DiscoveryTurnRoute;
+}
+
+export interface JobSnapshot {
+  id: string;
+  kind: string;
+  status: string;
+  stage: string | null;
+  progress: number;
+  message: string | null;
+  result_json: string | null;
+  error: string | null;
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+}

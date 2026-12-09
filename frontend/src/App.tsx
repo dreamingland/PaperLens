@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { Library } from "./pages/Library";
 import { NoteReader } from "./pages/NoteReader";
 import { PaperDetail } from "./pages/PaperDetail";
+import { SearchWorkspace } from "./pages/SearchWorkspace";
 
 export default function App() {
   return (
@@ -39,6 +40,7 @@ export default function App() {
         <BrowserRouter>
           <Routes>
             <Route path="/" element={<Library />} />
+            <Route path="/search" element={<SearchWorkspace />} />
             <Route path="/papers/:id" element={<PaperDetail />} />
             <Route path="/papers/:id/note" element={<NoteReader />} />
             <Route path="*" element={<Navigate to="/" replace />} />

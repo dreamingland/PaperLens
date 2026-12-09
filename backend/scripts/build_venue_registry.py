@@ -80,6 +80,11 @@ VOLUME_YEAR_RE = re.compile(r"/\d{4}(?=$|/)")
 _MARKER_RE = re.compile(
     r"companion|workshop|poster|demo|tutorial|doctoral", re.IGNORECASE
 )
+# journals/corr 是 arXiv 镜像（CoRR，全库共享的预印本存档），不属于任何具体期刊：
+# 个别镜像记录的 booktitle 带着正式发表期刊名（2009 年两条 CoRR 记录写着
+# "Logical Methods in Computer Science"），曾把 journals/corr 错配给 lmcs，
+# 运行时进而把每条 arXiv 预印本都标成 LMCS/CCF C（2026-12-08 排查修复）。
+PREPRINT_VENUE_KEYS = {"journals/corr"}
 
 
 def _word_hit(needle: str, haystack: str) -> bool:
@@ -197,6 +202,7 @@ def _match_keys(entry: dict, titles: list[tuple[str, str, str]]) -> list[str]:
         for key, score in sorted(scored, key=lambda kv: -kv[1])
         if score >= 2.0
         and not key.rsplit("/", 1)[-1].casefold().endswith("-ws")
+        and key not in PREPRINT_VENUE_KEYS
     ]
 
 

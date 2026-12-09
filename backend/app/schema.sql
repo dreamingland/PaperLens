@@ -140,6 +140,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
     paper_id TEXT REFERENCES papers(id) ON DELETE CASCADE,
     kind TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'user',
     status TEXT NOT NULL DEFAULT 'queued',
     stage TEXT,
     progress INTEGER NOT NULL DEFAULT 0,
@@ -233,3 +234,39 @@ CREATE TABLE IF NOT EXISTS discovery_feedback(
 );
 
 CREATE INDEX IF NOT EXISTS idx_feedback_created ON discovery_feedback(created_at);
+
+-- 论文搜索工作台（设计 §论文搜索 UI）：会话 = 左侧列表项，消息 = 对话流一行。
+-- 检索结果本体存 jobs.result_json，assistant 消息只挂 job_id，前端经
+-- /api/jobs/{id}/events 重放进度与完成事件，因此切换工作区不丢进度。
+CREATE TABLE IF NOT EXISTS discovery_sessions(
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS discovery_messages(
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES discovery_sessions(id) ON DELETE CASCADE,
+  role TEXT NOT NULL,
+  content TEXT NOT NULL,
+  -- 仅 assistant 消息携带；对齐 discovery_feedback 不设外键，以免妨碍任务清理。
+  job_id TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_discovery_messages_session ON discovery_messages(session_id);
+
+-- 会话内结果分析（docs/DESIGN_DISCOVERY.md §论文搜索-结果分析）：检索任务结束
+-- 时落一份召回池，供后续追问轮的 filter_papers 工具在池内精确筛选。entries 前
+-- displayed_count 条为展示集（编号 n 与界面行号一致），其后是已评分被截掉与
+-- 未评分的候选；仅会话内检索写入，随任务级联删除。
+CREATE TABLE IF NOT EXISTS discovery_pools(
+  job_id TEXT PRIMARY KEY REFERENCES jobs(id) ON DELETE CASCADE,
+  session_id TEXT,
+  displayed_count INTEGER NOT NULL DEFAULT 0,
+  pool_json TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_discovery_pools_session ON discovery_pools(session_id);

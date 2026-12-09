@@ -9,7 +9,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from app.db import get_db
-from app.llm.client import LLMError, LLMResponse, stream_chat
+from app.llm.client import LLMError, LLMResponse, TEXT_PROVIDER, stream_chat
 from app.services.chat_service import (
     clear_chat,
     get_chat,
@@ -66,7 +66,7 @@ async def chat_stream(paper_id: str, payload: ChatRequest) -> StreamingResponse:
         yield _sse({"type": "meta", "user_message_id": prepared["user_message_id"]})
         pieces: list[str] = []
         usage = {
-            "provider": "deepseek",
+            "provider": TEXT_PROVIDER,
             "model": None,
             "prompt_tokens": 0,
             "completion_tokens": 0,
@@ -74,7 +74,7 @@ async def chat_stream(paper_id: str, payload: ChatRequest) -> StreamingResponse:
         }
         try:
             async for event in stream_chat(
-                prepared["messages"], provider="deepseek", max_tokens=3500, temperature=0.3
+                prepared["messages"], provider=TEXT_PROVIDER, max_tokens=3500, temperature=0.3
             ):
                 if event["type"] == "delta":
                     pieces.append(event["text"])
@@ -95,8 +95,8 @@ async def chat_stream(paper_id: str, payload: ChatRequest) -> StreamingResponse:
             )
             response = LLMResponse(
                 content=answer,
-                provider=usage.get("provider") or "deepseek",
-                model=usage.get("model") or "deepseek",
+                provider=usage.get("provider") or TEXT_PROVIDER,
+                model=usage.get("model") or "unknown",
                 prompt_tokens=usage.get("prompt_tokens") or 0,
                 completion_tokens=usage.get("completion_tokens") or 0,
                 latency_ms=usage.get("latency_ms") or 0,

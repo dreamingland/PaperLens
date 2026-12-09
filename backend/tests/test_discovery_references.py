@@ -13,6 +13,7 @@ from app.llm.client import LLMResponse
 from app.main import app
 from app.seed.common import upsert_paper
 from app.services import citations as cs
+from app.services import discovery_agent as da
 from app.services import discovery_service as ds
 from app.services.jobs import create_job
 
@@ -39,7 +40,7 @@ def client():
 def _response(content: str) -> LLMResponse:
     return LLMResponse(
         content=content,
-        provider="deepseek",
+        provider="main",
         model="deepseek-test",
         prompt_tokens=10,
         completion_tokens=10,
@@ -385,6 +386,12 @@ def _run_reference_job(monkeypatch, *, query, plan, reference_source, external_s
             ds, "SEARCH_SOURCES", [("openalex", "OpenAlex", external_source)]
         )
     monkeypatch.setattr(ds, "sync_chat", _fake_rerank_chat)
+    # 与 test_discovery_service._discovery_env 一致：agent 循环默认关停，
+    # 否则 crawler/followup 会在这类路由测试里打到真实 LLM（agent 路径
+    # 由 test_discovery_agent 自己覆盖）。
+    monkeypatch.setattr(da, "crawler_subqueries", lambda *a, **k: None)
+    monkeypatch.setattr(da, "followup_subquery", lambda *a, **k: None)
+    monkeypatch.setattr(da, "expand_references", lambda *a, **k: [])
     ds.run_discovery_job(job_id, query, [])
     with db_session() as conn:
         row = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()

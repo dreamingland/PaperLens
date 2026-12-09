@@ -108,8 +108,13 @@ if FRONTEND_DIST.exists():
 
     @app.get("/{full_path:path}", include_in_schema=False)
     def spa(full_path: str):
+        # index.html 不发 Cache-Control 时 Safari 会启发式缓存且普通刷新不绕过，
+        # 重建后容易白屏；hash 命名的 /assets 由 StaticFiles 自行长期缓存。
+        no_cache = {"Cache-Control": "no-cache"}
         if full_path.startswith("api/"):
-            return FileResponse(FRONTEND_DIST / "index.html", status_code=404)
+            return FileResponse(
+                FRONTEND_DIST / "index.html", status_code=404, headers=no_cache
+            )
         candidate = (FRONTEND_DIST / full_path).resolve()
         if (
             full_path
@@ -117,4 +122,4 @@ if FRONTEND_DIST.exists():
             and candidate.is_file()
         ):
             return FileResponse(candidate)
-        return FileResponse(FRONTEND_DIST / "index.html")
+        return FileResponse(FRONTEND_DIST / "index.html", headers=no_cache)

@@ -1,17 +1,21 @@
-import { ArrowLeftOutlined } from "@ant-design/icons";
-import { Button, Spin } from "antd";
+import { ArrowLeftOutlined, MenuUnfoldOutlined } from "@ant-design/icons";
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { api, errorMessage } from "../api/client";
 import { NoteWorkspace } from "../components/NoteWorkspace";
-import type { Paper } from "../types";
+import { DeskSide } from "../components/search/DeskSide";
+import { useDeskCollapsed } from "../lib/deskLayout";
+import { authorsText } from "../lib/format";
+import type { Paper, Venue } from "../types";
 
 export function NoteReader() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [paper, setPaper] = useState<Paper | null>(null);
+  const [venues, setVenues] = useState<Venue[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useDeskCollapsed();
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -35,52 +39,108 @@ export function NoteReader() {
     };
   }, [load]);
 
+  useEffect(() => {
+    let alive = true;
+    api
+      .venues()
+      .then((venueList) => {
+        if (alive) setVenues(venueList);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function goField(field: string) {
+    navigate(field ? `/?field=${encodeURIComponent(field)}` : "/");
+  }
+
   return (
-    <div className="detail-shell note-reader-shell">
-      <div className="detail-topbar">
-        <Link to="/" className="brand compact">
-          <span className="brand-mark">P</span>
-          <span className="brand-name">PaperLens</span>
-        </Link>
-        <Button
-          icon={<ArrowLeftOutlined />}
-          disabled={!paper}
-          onClick={() => {
-            if (paper) navigate(`/papers/${paper.id}?tab=note`);
-          }}
-        >
-          返回论文页
-        </Button>
-      </div>
+    <div className={collapsed ? "desk-shell collapsed" : "desk-shell"}>
+      <DeskSide
+        venues={venues}
+        field=""
+        onField={goField}
+        onCollapse={() => setCollapsed(true)}
+      />
 
-      <Spin spinning={loading}>
-        {error && (
-          <div className="error-banner note-reader-error">
-            {error}
-            <Button size="small" onClick={() => void load()}>
-              重试
-            </Button>
+      <main className="desk-main">
+        <div className="main-in">
+          <div className="topbar">
+            {collapsed && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="显示侧栏"
+                title="显示侧栏"
+                onClick={() => setCollapsed(false)}
+              >
+                <MenuUnfoldOutlined />
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn ghost sm"
+              disabled={!paper}
+              onClick={() => {
+                if (paper) navigate(`/papers/${paper.id}?tab=note`);
+              }}
+            >
+              <ArrowLeftOutlined /> 返回论文页
+            </button>
+            <span className="spacer" />
+            <span className="ttl">文献阅读台</span>
           </div>
-        )}
 
-        {paper && (
-          <>
-            <header className="note-reader-hero">
-              <div className="eyebrow">READING NOTE</div>
-              <h1 className="note-reader-title">{paper.title}</h1>
-              <div className="note-reader-meta">
-                {paper.venue.display_name} · 修改自动保存，可与论文页同时打开
-              </div>
-            </header>
-            <NoteWorkspace
-              key={paper.id}
-              paper={paper}
-              onPaperUpdated={() => undefined}
-              standalone
-            />
-          </>
-        )}
-      </Spin>
+          <div className="main-scroll">
+            <div className="detail-in">
+              {loading && !paper && (
+                <div>
+                  <div className="skeleton-line w-30" />
+                  <div className="skeleton-line w-90 tall" />
+                  <div className="skeleton-line w-50" />
+                  <div className="skeleton-line w-100" />
+                </div>
+              )}
+
+              {error && (
+                <div className="error-banner">
+                  {error}
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => void load()}
+                  >
+                    重试
+                  </button>
+                </div>
+              )}
+
+              {paper && (
+                <>
+                  <div className="dtop">
+                    <div className="dmeta">
+                      <span className="vtag">{paper.venue.display_name}</span>
+                      <span>{paper.venue.year}</span>
+                      <span>阅读笔记 · 修改自动保存，可与论文页同时打开</span>
+                    </div>
+                    <h1 className="dt">{paper.title}</h1>
+                    <div className="authors">{authorsText(paper.authors, 8)}</div>
+                  </div>
+
+                  <NoteWorkspace
+                    key={paper.id}
+                    paper={paper}
+                    onPaperUpdated={() => undefined}
+                    standalone
+                  />
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      </main>
     </div>
   );
 }

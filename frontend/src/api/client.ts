@@ -5,6 +5,10 @@ import type {
   DiscoveryFeedbackResponse,
   DiscoveryImportResponse,
   DiscoveryRunMode,
+  DiscoverySession,
+  DiscoverySessionDetail,
+  DiscoveryTurnResponse,
+  JobSnapshot,
   DblpRefreshStart,
   DblpRefreshState,
   Guide,
@@ -247,12 +251,52 @@ export const api = {
     query: string;
     history: { role: "user" | "assistant"; content: string }[];
     mode?: DiscoveryRunMode;
+    session_id?: string;
   }) =>
     request<GuideJob>("/api/discovery/search", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     }),
+  listDiscoverySessions: (limit = 100) =>
+    request<{ sessions: DiscoverySession[] }>(
+      `/api/discovery/sessions?limit=${limit}`,
+    ),
+  createDiscoverySession: (title?: string) =>
+    request<DiscoverySession>("/api/discovery/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(title ? { title } : {}),
+    }),
+  getDiscoverySession: (sessionId: string) =>
+    request<DiscoverySessionDetail>(
+      `/api/discovery/sessions/${encodeURIComponent(sessionId)}`,
+    ),
+  renameDiscoverySession: (sessionId: string, title: string) =>
+    request<DiscoverySession>(`/api/discovery/sessions/${encodeURIComponent(sessionId)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
+    }),
+  deleteDiscoverySession: (sessionId: string) =>
+    request<{ deleted: boolean }>(
+      `/api/discovery/sessions/${encodeURIComponent(sessionId)}`,
+      { method: "DELETE" },
+    ),
+  turnDiscoverySession: (
+    sessionId: string,
+    payload: { text: string; intent?: "search"; mode?: DiscoveryRunMode },
+  ) =>
+    request<DiscoveryTurnResponse>(
+      `/api/discovery/sessions/${encodeURIComponent(sessionId)}/turn`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      },
+    ),
+  jobSnapshot: (jobId: string) =>
+    request<JobSnapshot>(`/api/jobs/${encodeURIComponent(jobId)}`),
   importDiscoveredPapers: (payload: {
     items: Omit<DiscoveryCandidate, "cid" | "in_library" | "library_paper_id">[];
     relevance: Relevance;

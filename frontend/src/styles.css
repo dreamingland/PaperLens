@@ -1296,126 +1296,9 @@ a {
 
 /* ---------- Literature discovery ---------- */
 
-.discovery-title {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-right: 26px;
-}
-
-.discovery-body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  height: min(66vh, 640px);
-}
-
-.discovery-transcript {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  overflow-y: auto;
-  padding-right: 4px;
-}
-
-.discovery-empty {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 0 32px;
-  color: var(--muted);
-  text-align: center;
-  font-size: 13px;
-  line-height: 1.8;
-}
-
-.discovery-empty p {
-  margin: 0;
-}
-
-.discovery-suggestions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  max-width: 480px;
-  margin-top: 10px;
-}
-
-.discovery-suggestion {
-  padding: 9px 12px;
-  border: 1px dashed var(--line-strong);
-  border-radius: 10px;
-  background: var(--surface-alt);
-  color: var(--ink);
-  font-size: 12.5px;
-  text-align: left;
-  cursor: pointer;
-  transition: border-color 140ms ease, background 140ms ease;
-}
-
-.discovery-suggestion:hover {
-  border-color: #a8d3cb;
-  background: #f5fbf9;
-}
-
-.discovery-user {
-  align-self: flex-end;
-  max-width: 78%;
-  padding: 10px 14px;
-  border: 1px solid #cfe7e2;
-  border-radius: 14px 14px 4px 14px;
-  background: var(--accent-soft);
-  color: #134e4a;
-  font-size: 13.5px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-}
-
-.discovery-assistant {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  background: var(--surface-alt);
-}
-
-.discovery-running {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
 .discovery-stage {
   color: var(--muted);
   font-size: 12.5px;
-}
-
-.discovery-dblp {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface-alt);
-}
-
-.discovery-dblp-meta {
-  color: var(--muted);
-  font-size: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .discovery-plan {
@@ -1542,44 +1425,9 @@ a {
   color: var(--faint);
 }
 
-.discovery-mode-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
 .discovery-mode-label {
   color: var(--faint);
   font-size: 12px;
-}
-
-.discovery-mode-hint {
-  color: var(--faint);
-  font-size: 11.5px;
-}
-
-.discovery-candidates {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.discovery-candidate {
-  align-items: flex-start;
-  margin: 0;
-}
-
-.discovery-candidate.is-disabled {
-  opacity: 0.62;
-  cursor: default;
-}
-
-/* §17-10 反馈重排：候选条目上的有用/不相关 */
-.discovery-feedback {
-  display: inline-flex;
-  gap: 4px;
-  margin-left: auto;
 }
 
 .feedback-btn {
@@ -1612,15 +1460,6 @@ a {
 .feedback-btn.is-active.is-negative {
   color: #d4380d;
   border-color: #d4380d;
-}
-
-.discovery-candidate.is-disabled:hover {
-  border-color: var(--line);
-  background: #fdfcf9;
-}
-
-.discovery-candidate .ant-checkbox-wrapper {
-  margin-top: 2px;
 }
 
 .discovery-score {
@@ -1668,48 +1507,8 @@ a {
   border-color: var(--border, #d9d9d9);
 }
 
-.discovery-reason {
-  color: var(--muted);
-  font-size: 12.5px;
-  line-height: 1.6;
-}
-
-.discovery-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--accent-dark);
-  font-size: 12px;
-}
-
-.discovery-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  padding-top: 10px;
-  border-top: 1px dashed var(--line);
-}
-
-.discovery-count {
-  color: var(--muted);
-  font-size: 12.5px;
-}
-
 .discovery-skipped {
   margin-top: 2px;
-}
-
-.discovery-input {
-  display: flex;
-  align-items: flex-end;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line);
-}
-
-.discovery-input .ant-input {
-  flex: 1;
 }
 
 /* ---------- Responsive ---------- */

@@ -45,7 +45,27 @@ class DiscoverySearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=2000)
     history: list[DiscoveryHistoryMessage] = Field(default_factory=list, max_length=10)
     # 2c（§10）：快速/均衡/深入；仅影响 Regime B 的 agent 循环与时间预算。
-    mode: Literal["quick", "balanced", "deep"] = "deep"
+    mode: Literal["quick", "balanced", "deep"] = "balanced"
+    # 论文搜索工作台：携带会话 id 时本次检索落库为该会话的两条消息；
+    # 省略时保持旧行为（只建任务，不进会话列表）。
+    session_id: str | None = Field(default=None, max_length=64)
+
+
+class DiscoveryTurnRequest(BaseModel):
+    """会话内追问（docs/DESIGN_DISCOVERY.md §论文搜索-结果分析）。intent=search
+    强制走检索；省略时服务端按「重新检索」触发词路由，其余为结果内分析。"""
+
+    text: str = Field(min_length=1, max_length=4000)
+    intent: Literal["search"] | None = None
+    mode: Literal["quick", "balanced", "deep"] = "balanced"
+
+
+class DiscoverySessionCreate(BaseModel):
+    title: str = Field(default="新对话", min_length=1, max_length=60)
+
+
+class DiscoverySessionRename(BaseModel):
+    title: str = Field(min_length=1, max_length=60)
 
 
 class DiscoveryImportItem(BaseModel):

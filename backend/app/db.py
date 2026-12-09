@@ -30,12 +30,38 @@ def _migrate_venues(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_venues_field ON venues(field)")
 
 
+def _migrate_jobs_source(conn: sqlite3.Connection) -> None:
+    """Idempotently add a ``source`` marker so eval-generated jobs are distinguishable.
+
+    ``eval`` marks jobs written by scripts/eval_discovery.py; ``legacy`` marks
+    pre-session discovery jobs (written before discovery_messages existed — most
+    came from the eval harness, see docs/DESIGN_DISCOVERY.md §15).
+    """
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(jobs)")}
+    if "source" not in columns:
+        conn.execute(
+            "ALTER TABLE jobs ADD COLUMN source TEXT NOT NULL DEFAULT 'user'"
+        )
+    has_messages = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='discovery_messages'"
+    ).fetchone()
+    if has_messages:
+        # NOT EXISTS (not NOT IN) — discovery_messages.job_id is NULL for user
+        # messages, which would make NOT IN match nothing.
+        conn.execute(
+            "UPDATE jobs SET source = 'legacy' WHERE kind = 'discovery_search' "
+            "AND source = 'user' AND NOT EXISTS ("
+            "SELECT 1 FROM discovery_messages m WHERE m.job_id = jobs.id)"
+        )
+
+
 def init_db() -> None:
     ensure_dirs()
     conn = connect()
     try:
         conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
         _migrate_venues(conn)
+        _migrate_jobs_source(conn)
         conn.commit()
     finally:
         conn.close()

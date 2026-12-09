@@ -12,14 +12,19 @@ from app.seed.common import now_iso
 _TASKS: set[asyncio.Task] = set()
 
 
-def create_job(conn: sqlite3.Connection, paper_id: str | None, kind: str) -> str:
+def create_job(
+    conn: sqlite3.Connection,
+    paper_id: str | None,
+    kind: str,
+    source: str = "user",
+) -> str:
     job_id = "job_" + uuid.uuid4().hex[:16]
     conn.execute(
         """
-        INSERT INTO jobs(id, paper_id, kind, status, stage, progress, message, created_at)
-        VALUES (?, ?, ?, 'queued', 'queued', 0, '排队中…', ?)
+        INSERT INTO jobs(id, paper_id, kind, source, status, stage, progress, message, created_at)
+        VALUES (?, ?, ?, ?, 'queued', 'queued', 0, '排队中…', ?)
         """,
-        (job_id, paper_id, kind, now_iso()),
+        (job_id, paper_id, kind, source, now_iso()),
     )
     conn.commit()
     return job_id
@@ -142,11 +147,12 @@ def _run_discovery(
     query: str,
     history: list[dict[str, str]],
     mode: str = "balanced",
+    session_id: str | None = None,
 ) -> None:
     from app.services.discovery_service import run_discovery_job
 
     try:
-        run_discovery_job(job_id, query, history, mode)
+        run_discovery_job(job_id, query, history, mode, session_id=session_id)
     except Exception as exc:  # last-resort guard; service normally handles errors
         with db_session() as conn:
             update_job(
@@ -161,9 +167,46 @@ def _run_discovery(
 
 
 def start_discovery_job(
-    job_id: str, query: str, history: list[dict[str, str]], mode: str = "balanced"
+    job_id: str,
+    query: str,
+    history: list[dict[str, str]],
+    mode: str = "balanced",
+    session_id: str | None = None,
 ) -> None:
     """Run the literature discovery pipeline in a worker thread."""
-    task = asyncio.create_task(asyncio.to_thread(_run_discovery, job_id, query, history, mode))
+    task = asyncio.create_task(
+        asyncio.to_thread(_run_discovery, job_id, query, history, mode, session_id)
+    )
+    _TASKS.add(task)
+    task.add_done_callback(_TASKS.discard)
+
+
+async def _run_analysis(job_id: str, session_id: str, question: str) -> None:
+    """会话内结果分析（docs/DESIGN_DISCOVERY.md §论文搜索-结果分析）。
+
+    主体是流式 LLM 调用，直接跑在事件循环上（不用 to_thread）；细粒度事件
+    经 job_events 缓冲给 /api/jobs/{id}/events 补发。缓冲不在这里清空：
+    任务完成与消费者 drain 之间存在竞态，立刻清空会丢掉尚未补发的 delta；
+    job_events 按 buffer 个数上限自行淘汰。"""
+    from app.services import discovery_analysis
+
+    try:
+        await discovery_analysis.run_analysis_job(job_id, session_id, question)
+    except Exception as exc:  # service handles LLMError; this is the last resort
+        with db_session() as conn:
+            update_job(
+                conn,
+                job_id,
+                status="failed",
+                progress=100,
+                message="分析失败",
+                error=f"{type(exc).__name__}: {exc}",
+                finished=True,
+            )
+
+
+def start_analysis_job(job_id: str, session_id: str, question: str) -> None:
+    """Run the in-session analysis pipeline as an async task."""
+    task = asyncio.create_task(_run_analysis(job_id, session_id, question))
     _TASKS.add(task)
     task.add_done_callback(_TASKS.discard)

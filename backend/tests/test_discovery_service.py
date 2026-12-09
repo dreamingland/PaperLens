@@ -44,7 +44,7 @@ def client():
 def _response(content: str) -> LLMResponse:
     return LLMResponse(
         content=content,
-        provider="deepseek",
+        provider="main",
         model="deepseek-test",
         prompt_tokens=10,
         completion_tokens=10,
@@ -278,9 +278,9 @@ def test_annotate_ccf_rank_prefers_plan_venue_then_alias():
     assert raw_rows[0]["ccf_rank"] == "A"
 
 
-def test_display_sort_key_bands_year_then_rank():
-    # 同档（80-89）内：年份新→旧，同年再 A<B<其它；跨档相关度稳赢
-    # （77 分的丁不被年份/等级翻盘）。
+def test_display_sort_key_bands_rank_then_year():
+    # 同档（80-89）内：CCF A<B<C<其它，同等级再年份新→旧；跨档相关度稳赢
+    # （77 分的 A 不被等级翻盘）。
     items = [
         {"score": 77, "year": 2026, "ccf_rank": "A"},
         {"score": 84, "year": 2026, "ccf_rank": None},
@@ -290,29 +290,32 @@ def test_display_sort_key_bands_year_then_rank():
     ]
     ordered = sorted(items, key=ds._display_sort_key)
     assert [(item["score"], item["ccf_rank"]) for item in ordered] == [
-        (84, None),  # 档 8 · 2026
-        (88, "C"),   # 档 8 · 2025
-        (85, "A"),   # 档 8 · 2021 · A
-        (85, None),  # 档 8 · 2021 · 其它
+        (85, "A"),   # 档 8 · A · 2021
+        (88, "C"),   # 档 8 · C · 2025
+        (84, None),  # 档 8 · 其它 · 2026
+        (85, None),  # 档 8 · 其它 · 2021
         (77, "A"),   # 档 7 → 稳在最后
     ]
 
 
-def test_display_sort_key_degraded_falls_back_to_year_rank():
-    # score=None（LLM 精判整体失败）→ 全部落 -1 档，退化为年份/等级序。
+def test_display_sort_key_degraded_falls_back_to_rank_year():
+    # score=None（LLM 精判整体失败）→ 全部落 -1 档，退化为等级/年份序。
     items = [
         {"score": None, "year": 2020, "ccf_rank": "A"},
         {"score": None, "year": None, "ccf_rank": "C"},
         {"score": None, "year": 2024, "ccf_rank": None},
     ]
     ordered = sorted(items, key=ds._display_sort_key)
-    assert [item["year"] for item in ordered] == [2024, 2020, None]
+    assert [(item["ccf_rank"], item["year"]) for item in ordered] == [
+        ("A", 2020),
+        ("C", None),
+        (None, 2024),
+    ]
 
 
 def test_run_discovery_job_orders_display_by_composite_key(monkeypatch):
-    # 三篇同档（80-89）：纯相关度序是 Beta(88) > Gamma(85) > Alpha(84)，
-    # 复合序档内按年份翻转为 Alpha(2026) > Beta(2025) > Gamma(2021)；
-    # CCF 等级走真实注册表（SIGMOD=A，CoNEXT=B，Mystery→其它）。
+    # 三篇同档（80-89）：复合序档内按 CCF 等级排 Beta(SIGMOD=A) >
+    # Alpha(CoNEXT=B) > Gamma(Mystery→其它)，同等级内才看年份。
     scores = {"Alpha": 84, "Beta": 88, "Gamma": 85}
 
     def chat(messages, **kwargs):
@@ -345,7 +348,7 @@ def test_run_discovery_job_orders_display_by_composite_key(monkeypatch):
     )
     assert job["status"] == "succeeded"
     ordered = [(item["title"].split()[0], item["ccf_rank"]) for item in result["candidates"]]
-    assert ordered == [("Alpha", "B"), ("Beta", "A"), ("Gamma", None)]
+    assert ordered == [("Beta", "A"), ("Alpha", "B"), ("Gamma", None)]
 
 
 def test_fallback_plan_acceptance_case():
@@ -1278,7 +1281,7 @@ def test_select_candidates_short_circuit_skips_llm(monkeypatch):
         year_from=2024, year_to=2024, regime="A",
     )
     funnel: dict = {}
-    displayed, rank_ok = ds._select_candidates(
+    displayed, _judged_cut, rank_ok = ds._select_candidates(
         ctx,
         {"topic": "t"},
         [
@@ -1309,7 +1312,7 @@ def test_select_candidates_constraints_block_short_circuit(monkeypatch):
         query="q", keywords=["agent"], venues=[_venue("ICSE")], year_from=2024,
         year_to=2024, constraints=["核心内容采用智能体"], regime="A",
     )
-    displayed, rank_ok = ds._select_candidates(
+    displayed, _judged_cut, rank_ok = ds._select_candidates(
         ctx, {"topic": "t"}, [_candidate("Agent Paper", "dblp")], "job_x"
     )
     assert rank_ok is True and prompts  # the Selector judged it, no short-circuit
@@ -1771,6 +1774,106 @@ def test_dblp_title_search_bprime_prefilters_keys_and_attaches_venue(monkeypatch
         )
 
 
+def test_dblp_title_search_never_claims_arxiv_mirror(monkeypatch):
+    """journals/corr（CoRR 镜像，~100 万条共享记录）不被任何期刊认领。
+
+    生成器曾因 2 条 2009 年镜像记录的 booktitle 带着正式发表期刊名把它挂进
+    lmcs，全库标题检索命中的每条 arXiv 预印本都被标成 LMCS/CCF C（真实库
+    292 条 LMCS 标注中 266 条是纯预印本，2026-12-08 修复）。"""
+    rogue = vr.RegistryVenue(
+        key="lmcs",
+        abbr="LMCS",
+        full="Logical Methods in Computer Science",
+        kind="journal",
+        dblp_venue_keys=("journals/corr", "journals/lmcs"),
+    )
+    real = vr.load_registry()
+    monkeypatch.setattr(
+        ds.venue_registry,
+        "load_registry",
+        lambda *a, **k: vr.Registry(0, None, (rogue, *real.venues), real.by_alias),
+    )
+    captured: dict = {}
+
+    def fake_enum(keys, **kwargs):
+        captured["keys"] = list(keys)
+        return [
+            {
+                "key": "journals/corr/abs-2311.08167",
+                "venue_key": "journals/corr",
+                "volume_key": None,
+                "year": 2023,
+                "title": "SeDe: Balancing Blockchain Privacy and Regulatory Compliance by Selective De-Anonymization.",
+                "authors": ["A"],
+                "booktitle": None,
+                "journal": "CoRR",
+                "doi": "10.48550/arxiv.2311.08167",
+                "ee": None,
+            }
+        ]
+
+    monkeypatch.setattr(ds.venue_index, "status", lambda: {"status": "ready"})
+    monkeypatch.setattr(ds.venue_index, "enumerate", fake_enum)
+
+    rows = ds._dblp_title_search(
+        None, ds.SearchContext(query="q", keywords=["blockchain privacy"], regime="B")
+    )
+    assert "journals/corr" not in captured["keys"]  # 镜像流被护栏剔除
+    assert "journals/lmcs" in captured["keys"]  # 正常流保留
+    assert rows[0]["venue"] == "CoRR"  # 原始出处不变
+    assert rows[0]["venue_name"] is None  # 不挂注册表条目 → 无 CCF 徽章
+
+
+def test_enumerate_source_excludes_arxiv_mirror(monkeypatch):
+    """Regime A 枚举同样不认领 journals/corr：真 LMCS 论文都在 journals/lmcs。"""
+    rogue = vr.RegistryVenue(
+        key="lmcs",
+        abbr="LMCS",
+        full="Logical Methods in Computer Science",
+        kind="journal",
+        dblp_venue_keys=("journals/corr", "journals/lmcs"),
+    )
+    captured: dict = {}
+
+    def fake_enum(keys, **kwargs):
+        captured["keys"] = list(keys)
+        return [
+            {
+                "key": "journals/corr/abs-2311.08167",
+                "venue_key": "journals/corr",
+                "volume_key": None,
+                "year": 2023,
+                "title": "SeDe Preprint",
+                "authors": ["A"],
+                "booktitle": None,
+                "journal": "CoRR",
+                "doi": None,
+                "ee": None,
+            },
+            {
+                "key": "journals/lmcs/real",
+                "venue_key": "journals/lmcs",
+                "volume_key": None,
+                "year": 2023,
+                "title": "Real LMCS Paper",
+                "authors": ["B"],
+                "booktitle": None,
+                "journal": "LMCS",
+                "doi": None,
+                "ee": None,
+            },
+        ]
+
+    monkeypatch.setattr(ds.venue_index, "status", lambda: {"status": "ready"})
+    monkeypatch.setattr(ds.venue_index, "enumerate", fake_enum)
+
+    ctx = ds.SearchContext(query="q", keywords=["x"], regime="A", venues=[rogue])
+    candidates = ds._enumerate_source(None, ctx)
+    assert "journals/corr" not in captured["keys"]
+    assert "journals/lmcs" in captured["keys"]
+    assert [c["venue_name"] for c in candidates] == ["LMCS", "LMCS"]
+
+
 def test_sub_context_carries_rank_field(monkeypatch):
     sub = da.SubQuery(text="microservice anomaly detection", keywords=["microservice"])
     plan = {"year_from": 2023, "year_to": 2026, "topic": "异常检测",
@@ -1820,13 +1923,13 @@ def _bucketing_candidates(count_per_kind: int = 8) -> list[dict]:
 
 
 def test_select_candidates_buckets_before_selector(monkeypatch):
-    monkeypatch.setattr(ds.config, "BUCKET_PROVIDER", "flash")
+    monkeypatch.setattr(ds.config, "BUCKET_PROVIDER", "subquery")
     bucket_prompts: list[str] = []
     selector_prompts: list[str] = []
 
     def fake_chat(messages, **kwargs):
         content = messages[0]["content"]
-        if kwargs.get("provider") == "flash":
+        if kwargs.get("provider") == "subquery":
             bucket_prompts.append(content)
             return _bucket_response_for(content)
         selector_prompts.append(content)
@@ -1836,7 +1939,7 @@ def test_select_candidates_buckets_before_selector(monkeypatch):
     monkeypatch.setattr(ds, "log_llm_response", lambda *a, **k: None)
     ctx = ds.SearchContext(query="q", keywords=["agent"], regime="B")
     funnel: dict = {}
-    displayed, rank_ok = ds._select_candidates(
+    displayed, _judged_cut, rank_ok = ds._select_candidates(
         ctx, {"topic": "t"}, _bucketing_candidates(), "job_x",
         deadline=time.monotonic() + 30, funnel=funnel,
     )
@@ -1852,7 +1955,7 @@ def test_select_candidates_buckets_before_selector(monkeypatch):
     assert sorted(by_score[ds.SHORT_CIRCUIT_SCORE]) == sorted(
         [f"Agent{i} Planning System" for i in range(8)]
     )
-    assert all(item["reason"] == "flash 分桶：明显相关（未精判）" for item in displayed
+    assert all(item["reason"] == "分桶：明显相关（未精判）" for item in displayed
                if item["score"] == ds.SHORT_CIRCUIT_SCORE)
     assert len(by_score[95]) == 8
     assert not any("Compression" in title for title in
@@ -1862,18 +1965,18 @@ def test_select_candidates_buckets_before_selector(monkeypatch):
 
 
 def test_bucket_failure_falls_back_to_full_selector(monkeypatch):
-    monkeypatch.setattr(ds.config, "BUCKET_PROVIDER", "flash")
+    monkeypatch.setattr(ds.config, "BUCKET_PROVIDER", "subquery")
 
     def fake_chat(messages, **kwargs):
-        if kwargs.get("provider") == "flash":
-            raise LLMError("flash down")
+        if kwargs.get("provider") == "subquery":
+            raise LLMError("subquery down")
         return _selector_response(messages[0]["content"], 95)
 
     monkeypatch.setattr(ds, "sync_chat", fake_chat)
     monkeypatch.setattr(ds, "log_llm_response", lambda *a, **k: None)
     ctx = ds.SearchContext(query="q", keywords=["agent"], regime="B")
     funnel: dict = {}
-    displayed, rank_ok = ds._select_candidates(
+    displayed, _judged_cut, rank_ok = ds._select_candidates(
         ctx, {"topic": "t"}, _bucketing_candidates(), "job_x",
         deadline=time.monotonic() + 30, funnel=funnel,
     )
@@ -1900,7 +2003,7 @@ def test_bucketing_requires_provider_and_non_regime_a(monkeypatch):
     monkeypatch.setattr(ds.config, "BUCKET_PROVIDER", "")
     ctx = ds.SearchContext(query="q", keywords=["agent"], regime="B")
     funnel: dict = {}
-    displayed, rank_ok = ds._select_candidates(
+    displayed, _judged_cut, rank_ok = ds._select_candidates(
         ctx, {"topic": "t"}, candidates, "job_x",
         deadline=time.monotonic() + 30, funnel=funnel,
     )
@@ -1910,7 +2013,7 @@ def test_bucketing_requires_provider_and_non_regime_a(monkeypatch):
 
     # Regime A keeps its own short-circuit path even with bucketing configured.
     prompts.clear()
-    monkeypatch.setattr(ds.config, "BUCKET_PROVIDER", "flash")
+    monkeypatch.setattr(ds.config, "BUCKET_PROVIDER", "subquery")
     ctx_a = ds.SearchContext(
         query="q", keywords=["agent"], venues=[_venue("ICSE")],
         year_from=2024, year_to=2024, regime="A",
@@ -1968,7 +2071,7 @@ def test_mode_quick_skips_crawler_and_reports_mode(monkeypatch):
     assert {step["action"] for step in result["trace"]} >= {"plan", "select"}
 
 
-def test_run_job_invalid_mode_falls_back_to_deep(monkeypatch):
+def test_run_job_invalid_mode_falls_back_to_balanced(monkeypatch):
     def source(client, ctx):
         return [_candidate("Any Paper", "openalex")]
 
@@ -1976,7 +2079,7 @@ def test_run_job_invalid_mode_falls_back_to_deep(monkeypatch):
         monkeypatch, [("openalex", "OpenAlex", source)], plan_payload=_b_plan(),
         mode="hyper",
     )
-    assert result["mode"] == "deep"
+    assert result["mode"] == "balanced"
 
 
 def test_mode_balanced_runs_crawler_subqueries(monkeypatch):
@@ -2184,8 +2287,8 @@ def test_api_search_passes_mode(monkeypatch, client):
 
     captured: dict[str, Any] = {}
 
-    def fake_start(job_id, query, history, mode="balanced"):
-        captured.update(job_id=job_id, query=query, history=history, mode=mode)
+    def fake_start(job_id, query, history, mode="balanced", session_id=None):
+        captured.update(job_id=job_id, query=query, history=history, mode=mode, session_id=session_id)
 
     monkeypatch.setattr(discovery_api, "start_discovery_job", fake_start)
     response = client.post(

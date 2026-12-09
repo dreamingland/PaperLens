@@ -12,8 +12,9 @@ from openai import AsyncOpenAI, OpenAI
 
 from app.config import load_model_config
 
-TEXT_PROVIDER = "deepseek"
-VISION_PROVIDER = "qwen"
+# Task keys in api_models.json (roles, not model/vendor names).
+TEXT_PROVIDER = "main"
+VISION_PROVIDER = "vision"
 
 
 class LLMError(RuntimeError):
@@ -41,10 +42,28 @@ def _provider_config(provider: str) -> dict[str, Any]:
     return item
 
 
-def _extra_body(provider: str, cfg: dict[str, Any], thinking: bool) -> dict[str, Any]:
+# How each vendor's chat API toggles chain-of-thought reasoning. Structured
+# JSON tasks run with reasoning OFF by default; a caller opts back in via
+# sync_chat(..., thinking=True). Keyed on the *underlying vendor* (the
+# ``provider`` field in api_models.json), not the task key name.
+_REASONING_TOGGLE: dict[str, dict[str, dict[str, Any]]] = {
+    "deepseek": {
+        "on": {"thinking": {"type": "enabled"}},
+        "off": {"thinking": {"type": "disabled"}},
+    },
+    "alibaba": {"off": {"enable_thinking": False}},
+}
+
+
+def _extra_body(cfg: dict[str, Any], thinking: bool) -> dict[str, Any]:
     extra: dict[str, Any] = dict(cfg.get("extra_params") or {})
-    if provider == "deepseek":
-        extra["thinking"] = {"type": "enabled" if thinking else "disabled"}
+    toggle = _REASONING_TOGGLE.get(cfg.get("provider"))
+    if not toggle:
+        return extra
+    if thinking and "on" in toggle:
+        extra.update(toggle["on"])
+    else:
+        extra.update(toggle.get("off", {}))
     return extra
 
 
@@ -65,7 +84,7 @@ def sync_chat(
             messages=messages,
             max_tokens=max_tokens or cfg.get("max_tokens", 4096),
             temperature=temperature,
-            extra_body=_extra_body(provider, cfg, thinking),
+            extra_body=_extra_body(cfg, thinking),
         )
     except Exception as exc:
         raise LLMError(f"{cfg.get('display_name', provider)} 调用失败：{type(exc).__name__}") from exc
@@ -89,11 +108,20 @@ async def stream_chat(
     provider: str = TEXT_PROVIDER,
     max_tokens: int | None = None,
     temperature: float = 0.3,
+    tools: list[dict[str, Any]] | None = None,
+    tool_choice: str = "auto",
 ) -> AsyncIterator[dict[str, Any]]:
+    """流式对话。``tools`` 非空时开启 function calling：除 delta/usage 外还会
+    产出 tool_delta（按 index 分片的调用片段，由调用方累积）与 finish 事件；
+    不传 tools 时事件序列与旧版完全一致。"""
     cfg = _provider_config(provider)
     client = AsyncOpenAI(api_key=cfg["api_key"], base_url=cfg["api_base"], timeout=600)
     started = time.time()
     try:
+        kwargs: dict[str, Any] = {}
+        if tools:
+            kwargs["tools"] = tools
+            kwargs["tool_choice"] = tool_choice
         stream = await client.chat.completions.create(
             model=cfg["model"],
             messages=messages,
@@ -101,7 +129,8 @@ async def stream_chat(
             temperature=temperature,
             stream=True,
             stream_options={"include_usage": True},
-            extra_body=_extra_body(provider, cfg, False),
+            extra_body=_extra_body(cfg, False),
+            **kwargs,
         )
         usage = None
         async for chunk in stream:
@@ -109,10 +138,23 @@ async def stream_chat(
                 usage = chunk.usage
             if not chunk.choices:
                 continue
-            delta = chunk.choices[0].delta
-            text = getattr(delta, "content", None)
+            choice = chunk.choices[0]
+            delta = choice.delta
+            text = getattr(delta, "content", None) if delta else None
             if text:
                 yield {"type": "delta", "text": text}
+            if tools and delta is not None:
+                for tc in delta.tool_calls or []:
+                    function = getattr(tc, "function", None)
+                    yield {
+                        "type": "tool_delta",
+                        "index": tc.index if tc.index is not None else 0,
+                        "id": getattr(tc, "id", None),
+                        "name": getattr(function, "name", None),
+                        "arguments": getattr(function, "arguments", None) or "",
+                    }
+            if tools and choice.finish_reason:
+                yield {"type": "finish", "reason": choice.finish_reason}
         yield {
             "type": "usage",
             "provider": provider,

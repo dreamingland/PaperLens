@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
 from app.db import db_session, get_db
+from app.services.job_events import drain_job_events
 from app.services.jobs import get_job
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
@@ -30,12 +31,20 @@ async def job_events(job_id: str) -> StreamingResponse:
     async def generator():
         last: tuple | None = None
         idle = 0
+        last_seq = 0
         while True:
             with db_session() as conn:
                 job = get_job(conn, job_id)
             if job is None:
                 yield _sse("error", {"message": "任务不存在"})
                 return
+
+            # 分析任务的细粒度事件（delta/tool/status）先补发；轮询间隔在
+            # 事件流活跃时缩短，让文字增量接近逐字出现。
+            events = drain_job_events(job_id, last_seq)
+            for event in events:
+                last_seq = event["seq"]
+                yield _sse(event["type"], event["data"])
 
             snapshot = (job["status"], job["stage"], job["progress"], job["message"])
             if snapshot != last:
@@ -75,7 +84,7 @@ async def job_events(job_id: str) -> StreamingResponse:
                     },
                 )
                 return
-            await asyncio.sleep(0.8)
+            await asyncio.sleep(0.25 if events else 0.8)
 
     return StreamingResponse(
         generator(),

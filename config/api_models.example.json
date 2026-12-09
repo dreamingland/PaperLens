@@ -1,7 +1,7 @@
 {
   "models": {
-    "deepseek": {
-      "display_name": "DeepSeek",
+    "main": {
+      "display_name": "主模型（对话/规划/引文/摘要）",
       "api_key": "REPLACE_WITH_DEEPSEEK_API_KEY",
       "api_base": "https://api.deepseek.com/v1",
       "model": "deepseek-v4-pro",
@@ -9,17 +9,17 @@
       "max_tokens": 16384,
       "provider": "deepseek"
     },
-    "flash": {
-      "display_name": "Flash（子查询/分桶等轻任务用）",
+    "subquery": {
+      "display_name": "轻任务（子查询/追问/分桶）",
       "api_key": "REPLACE_WITH_CHEAP_MODEL_API_KEY",
       "api_base": "https://api.deepseek.com/v1",
-      "model": "deepseek-chat",
+      "model": "deepseek-flash",
       "vision": false,
-      "max_tokens": 4096,
+      "max_tokens": 16384,
       "provider": "deepseek"
     },
-    "qwen": {
-      "display_name": "Qwen",
+    "vision": {
+      "display_name": "视觉（图表分析）",
       "api_key": "REPLACE_WITH_DASHSCOPE_API_KEY",
       "api_base": "https://dashscope.aliyuncs.com/compatible-mode/v1",
       "model": "qwen3.7-plus",

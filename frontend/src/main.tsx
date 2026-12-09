@@ -6,6 +6,8 @@ import "./guide.css";
 import "@milkdown/crepe/theme/common/style.css";
 import "@milkdown/crepe/theme/frame.css";
 import "./notes.css";
+import "./search.css";
+import "./desk.css";
 import App from "./App";
 
 createRoot(document.getElementById("root")!).render(

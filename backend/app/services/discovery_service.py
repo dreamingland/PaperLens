@@ -13,6 +13,7 @@ no paywall bypassing, no headless browsers.
 from __future__ import annotations
 
 import ipaddress
+import json
 import re
 import socket
 import sqlite3
@@ -101,6 +102,11 @@ DBLP_TITLE_HITS = 50  # Regime B DBLP FTS supplement size
 # B′（只给等级/领域）：约束已前移到检索键，50 条配额全部花在匹配 venue 内，
 # 放宽取回让 A 档正题不因全库 bm25 竞争被挤出窗口。
 DBLP_TITLE_HITS_BPRIME = 200
+# journals/corr 是 arXiv 镜像（CoRR，全库 ~100 万条共享记录），不属于任何具体
+# 期刊：注册表生成器曾因 2 条 2009 年镜像记录的 booktitle 带着正式发表期刊名
+# 把它挂进 lmcs，全库标题检索命中的每条 arXiv 预印本都被标成 LMCS/CCF C
+# （真实库 292 条 LMCS 标注中 266 条是纯预印本，2026-12-08 修复）。
+DBLP_PREPRINT_VENUE_KEYS = {"journals/corr"}
 ENRICH_DOI_BATCH = 50  # OpenAlex doi-filter hard limit per call
 S2_ENRICH_BATCH = 500  # S2 /paper/batch hard limit per POST (§7.3 cascade hop)
 # Crossref 摘要兜底批的重试退避：50-DOI filter 查询是 Crossref 最慢的形状
@@ -108,14 +114,16 @@ S2_ENRICH_BATCH = 500  # S2 /paper/batch hard limit per POST (§7.3 cascade hop)
 CROSSREF_TAIL_BACKOFF_S = 2.0
 ENRICH_TITLE_LOOKUPS = 40  # no-DOI title matching cap (§7.3: Selector Top-40 only)
 ENRICH_WORKERS = 4  # parallel title-match workers; cache writes stay main-thread
+ENRICH_FETCH_WORKERS = 3  # OpenAlex/Crossref 批内 chunk 并发取回上限；落地仍在任务线程
 SELECTOR_BATCH = 20  # candidates per Selector LLM call (§14.2)
+SELECTOR_MIN_SECONDS = 20  # 排序保底：前序阶段超支时给 Selector 垫出的最短时间
 RANK_FIELD_WARN_VENUES = 60  # B′: warn when rank/field covers more venues than this
 SELECTOR_MAX_TOKENS = 2500  # §14.7-F output cap
 SHORT_CIRCUIT_SCORE = 70  # §14.3 heuristic pass score (below typical LLM matches)
 # Phase 2c agent loop (§8.4/§9/§14.4):
 FOLLOWUP_MIN_DISPLAYED = 10  # balanced/deep 首轮展示少于该值触发一次追问
 SUB_QUERY_WORKERS = 4  # Crawler 子查询召回并发线程数（§8.4）
-MODE_DEADLINE_FACTORS = {"quick": 0.5, "balanced": 1.0, "deep": 1.5}
+MODE_DEADLINE_FACTORS = {"quick": 1.0, "balanced": 1.25, "deep": 2.0}
 # 子查询召回源：arXiv 有 3 s/次礼节限速，只在主查询跑；S2 无 key 走匿名
 # 共享池，持续 429 会被子查询熔断跳过
 SUB_QUERY_SOURCE_KEYS = {"dblp_titles", "openalex", "semantic_scholar"}
@@ -1418,7 +1426,9 @@ def _enumerate_source(client: httpx.Client, ctx: SearchContext) -> list[dict[str
     candidates: list[dict[str, Any]] = []
     fallbacks: list[venue_registry.RegistryVenue] = []
     for venue in ctx.venues:
-        keys = list(venue.dblp_venue_keys)[:4]
+        keys = [
+            key for key in venue.dblp_venue_keys if key not in DBLP_PREPRINT_VENUE_KEYS
+        ][:4]
         rows: list[dict[str, Any]] = []
         if keys:
             rows = _enumerate_venue_years(
@@ -1489,7 +1499,8 @@ def _dblp_title_search(client: httpx.Client, ctx: SearchContext) -> list[dict[st
         ):
             continue
         for key in venue.dblp_venue_keys:
-            key_venues.setdefault(key, venue)
+            if key not in DBLP_PREPRINT_VENUE_KEYS:
+                key_venues.setdefault(key, venue)
     if not key_venues:
         raise SourceSkipped(
             f"目录中没有 CCF {ctx.venue_rank or ''}"
@@ -1926,14 +1937,22 @@ def _enrich_candidates(
     *,
     deadline: float,
     funnel: dict[str, Any],
+    dead_sources: set[str] | None = None,
 ) -> None:
     """§7.3 cascade over the merged candidates, in place.
 
     Order: cache → batched OpenAlex by DOI → S2 batch by DOI → Crossref
     abstract tail → capped title matching for no-DOI entries (4 workers,
-    Selector Top-40 only) → a single arXiv ``id_list`` call. Cache writes
-    happen here on the job thread after all phases, never inside workers (§6.4).
+    Selector Top-40 only) → a single arXiv ``id_list`` call. Batch fetches run
+    concurrently (≤ENRICH_FETCH_WORKERS chunks per provider) but results apply
+    in cascade order on the job thread; S2/Crossref only see entries still
+    hungry after earlier hops, so a filled field is never re-queried. Cache
+    writes happen here on the job thread after all phases, never inside
+    workers (§6.4). ``dead_sources`` lists recall sources whose endpoint
+    already failed at the connection level this job — the matching hops are
+    skipped instead of waiting out another connect timeout on a dead path.
     """
+    dead = dead_sources or set()
     if time.monotonic() > deadline - 10:
         funnel.setdefault("budget_exceeded", []).append("enriching")
         return
@@ -1954,36 +1973,56 @@ def _enrich_candidates(
             changed += 1
             provider[position] = "cache"
 
-    # 1. Batched OpenAlex by DOI.
+    # 1. Batched OpenAlex by DOI — chunks 并发取回（≤ENRICH_FETCH_WORKERS），
+    #    落地仍按 chunk 顺序在本线程做（§6.4）；任一批失败即警告并停。
     dois: list[str] = []
     for candidate in candidates:
         if candidate.get("doi") and _needs_enrich(candidate) and candidate["doi"] not in dois:
             dois.append(candidate["doi"])
-    for start in range(0, len(dois), ENRICH_DOI_BATCH):
-        chunk = dois[start : start + ENRICH_DOI_BATCH]
-        try:
-            payloads = _openalex_by_dois(client, chunk)
-        except (httpx.HTTPError, ValueError) as exc:
-            ctx.warnings.append(
-                f"OpenAlex 批量富集失败（{_http_reason(exc)}），已跳过该批"
-            )
-            break
-        for position, candidate in enumerate(candidates):
-            payload = payloads.get(candidate.get("doi") or "")
-            if payload and _apply_enrichment(candidate, payload):
-                changed += 1
-                provider[position] = "openalex"
-        if time.monotonic() > deadline:
-            funnel.setdefault("budget_exceeded", []).append("enriching")
-            break
+    oa_chunks = [
+        dois[start : start + ENRICH_DOI_BATCH]
+        for start in range(0, len(dois), ENRICH_DOI_BATCH)
+    ]
+
+    def _fetch_oa_chunk(chunk: list[str]) -> dict[str, dict[str, Any]]:
+        return _openalex_by_dois(client, chunk)
+
+    if (
+        oa_chunks
+        and time.monotonic() <= deadline
+        and "openalex" not in dead
+    ):
+        with ThreadPoolExecutor(max_workers=ENRICH_FETCH_WORKERS) as pool:
+            oa_results: list[Any] = []
+            for future in [pool.submit(_fetch_oa_chunk, chunk) for chunk in oa_chunks]:
+                try:
+                    oa_results.append(future.result())
+                except (httpx.HTTPError, ValueError) as exc:
+                    oa_results.append(exc)
+        for fetched in oa_results:
+            if isinstance(fetched, Exception):
+                ctx.warnings.append(
+                    f"OpenAlex 批量富集失败（{_http_reason(fetched)}），已跳过该批"
+                )
+                break
+            for position, candidate in enumerate(candidates):
+                payload = fetched.get(candidate.get("doi") or "")
+                if payload and _apply_enrichment(candidate, payload):
+                    changed += 1
+                    provider[position] = "openalex"
+            if time.monotonic() > deadline:
+                funnel.setdefault("budget_exceeded", []).append("enriching")
+                break
 
     # 2. Semantic Scholar batch fill for DOIs OpenAlex left hungry (2b).
     #    Silent on failure/unkeyed by design — a missing hop never warns.
+    #    S2 连接本任务已判死则整跳跳过（不再白等一次 connect 超时）。
     s2_dois: list[str] = []
-    for candidate in candidates:
-        doi = candidate.get("doi")
-        if doi and _needs_enrich(candidate) and doi not in s2_dois:
-            s2_dois.append(doi)
+    if "semantic_scholar" not in dead:
+        for candidate in candidates:
+            doi = candidate.get("doi")
+            if doi and _needs_enrich(candidate) and doi not in s2_dois:
+                s2_dois.append(doi)
     for start in range(0, len(s2_dois), S2_ENRICH_BATCH):
         chunk = s2_dois[start : start + S2_ENRICH_BATCH]
         try:
@@ -1999,14 +2038,20 @@ def _enrich_candidates(
             funnel.setdefault("budget_exceeded", []).append("enriching")
             break
 
-    # 3. Crossref abstract tail for entries OpenAlex left empty.
+    # 3. Crossref abstract tail for entries OpenAlex left empty — 只收仍缺
+    #    摘要的 DOI（查到就不重复查），chunks 并发取回（≤ENRICH_FETCH_WORKERS，
+    #    每个 chunk 保留一次退避重试），落地仍按 chunk 顺序在本线程做。
     tail_dois: list[str] = []
     for candidate in candidates:
         doi = candidate.get("doi")
         if doi and not candidate.get("abstract") and doi not in tail_dois:
             tail_dois.append(doi)
-    for start in range(0, len(tail_dois), ENRICH_DOI_BATCH):
-        chunk = tail_dois[start : start + ENRICH_DOI_BATCH]
+    tail_chunks = [
+        tail_dois[start : start + ENRICH_DOI_BATCH]
+        for start in range(0, len(tail_dois), ENRICH_DOI_BATCH)
+    ]
+
+    def _fetch_tail_chunk(chunk: list[str]) -> dict[str, dict[str, Any]]:
         payloads: dict[str, dict[str, Any]] = {}
         failed: Exception | None = None
         for attempt in range(2):  # 一次重试，需给退避留足 deadline 余量
@@ -2022,28 +2067,38 @@ def _enrich_candidates(
                 ):
                     time.sleep(CROSSREF_TAIL_BACKOFF_S)
         if failed is not None:
-            ctx.warnings.append(
-                f"Crossref 摘要补全失败（{_http_reason(failed)}），已跳过该批"
-            )
-            break
-        for position, candidate in enumerate(candidates):
-            payload = payloads.get(candidate.get("doi") or "")
-            if payload and _apply_enrichment(
-                candidate,
-                {
-                    "abstract": payload["abstract"],
-                    "citation_count": payload["citation_count"],
-                },
-            ):
-                changed += 1
-                provider[position] = "crossref"
-        if time.monotonic() > deadline:
-            funnel.setdefault("budget_exceeded", []).append("enriching")
-            break
+            raise failed
+        return payloads
 
-    # 4. No-DOI entries: capped title matching on the heuristic Top-40 (§7.3).
-    no_doi = [item for item in candidates if not item.get("doi")]
-    if no_doi and time.monotonic() <= deadline:
+    if tail_chunks and time.monotonic() <= deadline:
+        with ThreadPoolExecutor(max_workers=ENRICH_FETCH_WORKERS) as pool:
+            try:
+                for payloads in pool.map(_fetch_tail_chunk, tail_chunks):
+                    for position, candidate in enumerate(candidates):
+                        payload = payloads.get(candidate.get("doi") or "")
+                        if payload and _apply_enrichment(
+                            candidate,
+                            {
+                                "abstract": payload["abstract"],
+                                "citation_count": payload["citation_count"],
+                            },
+                        ):
+                            changed += 1
+                            provider[position] = "crossref"
+                    if time.monotonic() > deadline:
+                        funnel.setdefault("budget_exceeded", []).append("enriching")
+                        break
+            except (httpx.HTTPError, ValueError) as exc:
+                ctx.warnings.append(
+                    f"Crossref 摘要补全失败（{_http_reason(exc)}），已跳过该批"
+                )
+
+    # 4. No-DOI entries: capped title matching on the heuristic Top-40 (§7.3)。
+    #    只匹配仍缺字段的（缓存已补全的不再查）；OpenAlex 本任务连接已死也跳过。
+    no_doi = [
+        item for item in candidates if not item.get("doi") and _needs_enrich(item)
+    ]
+    if no_doi and time.monotonic() <= deadline and "openalex" not in dead:
         no_doi.sort(key=lambda item: _heuristic_score(item, ctx), reverse=True)
         batch = no_doi[:ENRICH_TITLE_LOOKUPS]
 
@@ -2073,7 +2128,11 @@ def _enrich_candidates(
             and arxiv_id not in arxiv_ids
         ):
             arxiv_ids.append(arxiv_id)
-    if arxiv_ids and time.monotonic() <= deadline:
+    if (
+        arxiv_ids
+        and time.monotonic() <= deadline
+        and not dead & {"arxiv", "arxiv_preprints"}
+    ):
         try:
             payloads = _arxiv_by_ids(client, arxiv_ids)
         except (httpx.HTTPError, ValueError):
@@ -2164,7 +2223,7 @@ def _bucket_candidates(
     deadline: float,
     funnel: dict[str, Any],
 ) -> dict[int, str]:
-    """§14.7-B: flash 三档分桶，返回 ``候选位置 → bucket``。
+    """§14.7-B: 三档分桶，返回 ``候选位置 → bucket``。
 
     任何失败（未配置/超时/LLMError/解析不出）都返回空 dict —— 调用方随即
     全量走 Selector，行为只降级不回退。"""
@@ -2227,13 +2286,16 @@ def _select_candidates(
     max_display: int = DISCOVERY_MAX_DISPLAY,
     deadline: float | None = None,
     funnel: dict[str, Any] | None = None,
-) -> tuple[list[dict[str, Any]], bool]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], bool]:
     """Selector (§14.2/§14.3): batches of 20 candidates per LLM call over a
     byte-identical prompt prefix, plus the Regime A heuristic short-circuit —
     with no hard constraints and no LLM at all, a strong keyword title hit
-    passes (SHORT_CIRCUIT_SCORE is kept below typical LLM relevance scores)."""
+    passes (SHORT_CIRCUIT_SCORE is kept below typical LLM relevance scores).
+
+    返回 (展示候选, 已评分被截掉, 排序是否完整)。第二项供会话内结果分析的
+    召回池使用：已过阈值但被 max_display 截掉的候选编号排在展示集之后。"""
     if not candidates:
-        return [], True
+        return [], [], True
 
     # §17-10 few-shot：最近 N 条人工反馈作示例，跨批共用同一段前缀
     # （§14.7-A）；表为空/功能关闭时为空串，行为与未开启一致。
@@ -2285,7 +2347,7 @@ def _select_candidates(
     if short_circuit and scored and funnel is not None:
         funnel["selector_skipped"] = len(scored)
 
-    # §14.7-B: flash 三档分桶。Regime A 走自己的短路；legacy 不传 deadline；
+    # §14.7-B: 三档分桶。Regime A 走自己的短路；legacy 不传 deadline；
     # 候选不足一批时一次 Selector 调用本就最省，分桶反而多一次调用。
     if (
         deadline is not None
@@ -2307,7 +2369,7 @@ def _select_candidates(
                         {
                             **candidate,
                             "score": SHORT_CIRCUIT_SCORE,
-                            "reason": "flash 分桶：明显相关（未精判）",
+                            "reason": "分桶：明显相关（未精判）",
                         }
                     )
                 else:
@@ -2406,14 +2468,14 @@ def _select_candidates(
             scores[start + index - 1] = (score, reason)
 
     if not scores and not scored:
-        return _fallback_rank(candidates, max_display), False
+        return _fallback_rank(candidates, max_display), [], False
     for position, candidate in enumerate(rest):
         hit = scores.get(position)
         if hit:
             scored.append({**candidate, "score": hit[0], "reason": hit[1]})
     scored.sort(key=lambda item: item["score"], reverse=True)
     filtered = [item for item in scored if item["score"] >= threshold]
-    return filtered[:max_display], rank_ok
+    return filtered[:max_display], filtered[max_display:], rank_ok
 
 
 # ---------------------------------------------------------------------------
@@ -2752,10 +2814,10 @@ _CCF_RANK_ORDER = {"A": 0, "B": 1, "C": 2}
 
 
 def _display_sort_key(candidate: dict[str, Any]) -> tuple[int, int, int]:
-    """结果列表复合排序（2026-12-06 用户需求）：相关度 0-100 按 10 分一档为
-    主序（LLM 打分噪声 ±10 内视为同档），档内年份新→旧，同年再按
-    CCF A>B>C>其它。Python 排序稳定，同键保持原相对顺序。
-    score 缺失（LLM 精判整体失败的降级路径）记 -1 档 → 退化为年份/等级序；
+    """结果列表复合排序（2026-12-08 用户需求）：相关度 0-100 按 10 分一档为
+    主序（LLM 打分噪声 ±10 内视为同档），档内 CCF A>B>C>其它，同等级再按
+    年份新→旧。Python 排序稳定，同键保持原相对顺序。
+    score 缺失（LLM 精判整体失败的降级路径）记 -1 档 → 退化为等级/年份序；
     年份缺失按最老垫底，等级未识别按其它。"""
     score = candidate.get("score")
     band = (
@@ -2765,12 +2827,18 @@ def _display_sort_key(candidate: dict[str, Any]) -> tuple[int, int, int]:
     )
     rank = _CCF_RANK_ORDER.get(str(candidate.get("ccf_rank") or "").strip().upper(), 3)
     year = candidate.get("year")
-    return (-band, -(int(year) if isinstance(year, (int, float)) else 0), rank)
+    return (-band, rank, -(int(year) if isinstance(year, (int, float)) else 0))
 
 
-def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mode: str = "deep") -> None:
+def run_discovery_job(
+    job_id: str,
+    query: str,
+    history: list[dict[str, str]],
+    mode: str = "balanced",
+    session_id: str | None = None,
+) -> None:
     if mode not in MODE_DEADLINE_FACTORS:
-        mode = "deep"
+        mode = "balanced"
     v2 = config.DISCOVERY_PIPELINE != "legacy"
     job_start = time.monotonic()
     deadline = job_start + config.DISCOVERY_DEADLINE_SECONDS
@@ -2856,6 +2924,9 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
         )
 
     attempts: list[dict[str, Any]] = []
+    # 连接级失败的来源（ConnectError/ConnectTimeout）：富集阶段对同一
+    # endpoint 的跳次全部跳过，不再白等 connect 超时（§7.3）。
+    dead_sources: set[str] = set()
     batches: list[list[dict[str, Any]]] = []
     trace_crawler_done = False
     sub_ctxs: list[SearchContext] = []
@@ -2912,7 +2983,7 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
                 v2 and mode in {"balanced", "deep"} and regime in {"B", "mixed"}
             )
             if v2 and regime in {"B", "mixed"}:
-                # 模式预算（§14.4）：quick 0.5× / balanced 1× / deep 1.5×。
+                # 模式预算（§14.4）：quick 1× / balanced 1.25× / deep 2×。
                 deadline = (
                     job_start
                     + config.DISCOVERY_DEADLINE_SECONDS * MODE_DEADLINE_FACTORS[mode]
@@ -3029,6 +3100,8 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
                     }
                 )
             except Exception as exc:  # per-source isolation
+                if isinstance(exc, (httpx.ConnectTimeout, httpx.ConnectError)):
+                    dead_sources.add(key)
                 attempts.append(
                     {
                         "source": key,
@@ -3095,6 +3168,8 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
                             _trip(key, exc)
                         return key, label, None, status, f"HTTP {exc.response.status_code}"
                     except Exception as exc:  # per-source isolation
+                        if isinstance(exc, (httpx.ConnectTimeout, httpx.ConnectError)):
+                            dead_sources.add(key)
                         return key, label, None, "error", type(exc).__name__
                     with breaker_lock:
                         http_fails[key] = 0
@@ -3210,7 +3285,14 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
                 message=f"正在富集 {len(candidates)} 篇候选的摘要与指标…",
             )
             enrich_started = time.monotonic()
-            _enrich_candidates(client, ctx, candidates, deadline=deadline, funnel=funnel)
+            _enrich_candidates(
+                client,
+                ctx,
+                candidates,
+                deadline=deadline,
+                funnel=funnel,
+                dead_sources=dead_sources,
+            )
             _trace_step(
                 trace,
                 "enrich",
@@ -3258,14 +3340,19 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
         message=f"正在智能排序 {len(candidates)} 篇候选…",
     )
     select_started = time.monotonic()
-    displayed, rank_ok = _select_candidates(
+    select_deadline = deadline if v2 else None
+    if select_deadline is not None:
+        # 排序保底：召回/富集把预算吃超时，也不能让智能排序整个缺席
+        # （「超时跳过 selecting」是最伤结果的降级，score 只能退化为 None）。
+        select_deadline = max(select_deadline, select_started + SELECTOR_MIN_SECONDS)
+    displayed, judged_cut, rank_ok = _select_candidates(
         ctx,
         plan,
         candidates,
         job_id,
         threshold=REFERENCE_SCORE_THRESHOLD if reference_mode else DISCOVERY_SCORE_THRESHOLD,
         max_display=max_display,
-        deadline=deadline if v2 else None,
+        deadline=select_deadline,
         funnel=funnel if v2 else None,
     )
     _trace_step(
@@ -3312,7 +3399,12 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
                             continue
                     if fresh and time.monotonic() <= deadline:
                         _enrich_candidates(
-                            client, f_ctx, fresh, deadline=deadline, funnel=funnel
+                            client,
+                            f_ctx,
+                            fresh,
+                            deadline=deadline,
+                            funnel=funnel,
+                            dead_sources=dead_sources,
                         )
                 fresh = _merge_candidates([fresh], f_ctx) if fresh else []
                 fresh = [
@@ -3321,7 +3413,7 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
                 fresh = _filter_unjudged(fresh, judged)
                 _mark_in_library(fresh)
                 if fresh:
-                    picks, _pick_ok = _select_candidates(
+                    picks, _pick_cut, _pick_ok = _select_candidates(
                         f_ctx,
                         plan,
                         fresh,
@@ -3355,7 +3447,7 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
             picks = []
             if refs:
                 _mark_in_library(refs)
-                picks, _pick_ok = _select_candidates(
+                picks, _pick_cut, _pick_ok = _select_candidates(
                     ctx,
                     plan,
                     refs,
@@ -3388,8 +3480,8 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
             displayed = displayed + round_picks
 
     funnel["selector_input"] = len(candidates)
-    # 复合排序（2026-12-06）：先标注 CCF 等级（排序键依赖它），再按
-    # 相关度档 > 年份新→旧 > CCF A>B>C>其它 重排——追问/引用扩展补充项
+    # 复合排序（2026-12-08 用户需求）：先标注 CCF 等级（排序键依赖它），再按
+    # 相关度 10 分档 > CCF A>B>C>其它 > 年份新→旧 重排——追问/引用扩展补充项
     # 与首轮候选一起参与排序，截断同样按复合序取前 max_display 条。
     _annotate_ccf_rank(displayed, resolved)
     displayed.sort(key=_display_sort_key)
@@ -3397,6 +3489,13 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
     funnel["displayed"] = len(displayed)
     for index, candidate in enumerate(displayed, 1):
         candidate["cid"] = f"c{index}"
+
+    # 会话内结果分析：会话里的检索结束时落召回池（docs/DESIGN_DISCOVERY.md
+    # §论文搜索-结果分析），追问轮的 filter_papers 工具在池内精确筛选。
+    if session_id and not _save_recall_pool(
+        job_id, session_id, displayed, judged_cut, round_picks, candidates, resolved
+    ):
+        warnings.append("召回池落库失败，本轮会话的追问只能在已展示论文里分析")
 
     # ``ctx.warnings`` often IS ``warnings`` (same list); extending it with
     # itself would duplicate every message — merge only a different ctx's
@@ -3460,3 +3559,92 @@ def run_discovery_job(job_id: str, query: str, history: list[dict[str, str]], mo
         result=result,
         finished=True,
     )
+
+
+# ---------------------------------------------------------------------------
+# 召回池（docs/DESIGN_DISCOVERY.md §论文搜索-结果分析）
+# ---------------------------------------------------------------------------
+
+POOL_MAX_ENTRIES = 300  # 召回池上限：展示集优先，其后已评分被截掉，再未评分
+POOL_ABSTRACT_CHARS = 2000  # 池内摘要截断，控制 pool_json 体积
+
+
+def _pool_identity(candidate: dict[str, Any]) -> tuple[str, str, str]:
+    """候选去重身份：规范化标题 / DOI / arXiv id（与 _judged_keys 同一规则）。"""
+    return (
+        normalize_title(candidate.get("title") or ""),
+        _normalize_doi(candidate.get("doi")) or "",
+        _arxiv_base_id(candidate.get("arxiv_id")) or "",
+    )
+
+
+def _save_recall_pool(
+    job_id: str,
+    session_id: str,
+    displayed: list[dict[str, Any]],
+    judged_cut: list[dict[str, Any]],
+    round_picks: list[dict[str, Any]],
+    candidates: list[dict[str, Any]],
+    resolved_venues: list[venue_registry.RegistryVenue],
+) -> bool:
+    """检索结束时把召回池写入 discovery_pools。顺序即编号顺序：展示集在前
+    （n 与界面行号一致），其后是已评分被截掉的（含追问/扩展轮被复合排序挤掉
+    的），再是未评分/未达阈值的候选；全部补齐 ccf_rank 供工具筛选。失败只
+    影响本轮追问的池外范围，不影响任务成功落库。"""
+    try:
+        entries: list[dict[str, Any]] = []
+        seen_titles: set[str] = set()
+        seen_dois: set[str] = set()
+        seen_arxivs: set[str] = set()
+
+        def mark(candidate: dict[str, Any]) -> None:
+            title, doi, arxiv = _pool_identity(candidate)
+            if title:
+                seen_titles.add(title)
+            if doi:
+                seen_dois.add(doi)
+            if arxiv:
+                seen_arxivs.add(arxiv)
+
+        def is_seen(candidate: dict[str, Any]) -> bool:
+            title, doi, arxiv = _pool_identity(candidate)
+            return (
+                (title and title in seen_titles)
+                or (doi and doi in seen_dois)
+                or (arxiv and arxiv in seen_arxivs)
+            )
+
+        for tier in (displayed, judged_cut, round_picks, candidates):
+            for candidate in tier:
+                if len(entries) >= POOL_MAX_ENTRIES:
+                    break
+                if is_seen(candidate):
+                    continue
+                mark(candidate)
+                entries.append(dict(candidate))
+        for number, entry in enumerate(entries, 1):
+            entry["n"] = number
+            entry["abstract"] = (entry.get("abstract") or "")[:POOL_ABSTRACT_CHARS]
+        _annotate_ccf_rank(entries, resolved_venues)
+        payload = {
+            # 展示集边界：带 cid 的条目数（与界面行号一一对应）。正常等于
+            # len(displayed)；去重异常时以池内实际条目为准。
+            "displayed_count": len([entry for entry in entries if entry.get("cid")]),
+            "entries": entries,
+        }
+        with db_session() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO discovery_pools"
+                "(job_id, session_id, displayed_count, pool_json, created_at) VALUES (?, ?, ?, ?, ?)",
+                (
+                    job_id,
+                    session_id,
+                    len(displayed),
+                    json.dumps(payload, ensure_ascii=False),
+                    now_iso(),
+                ),
+            )
+            conn.commit()
+        return True
+    except sqlite3.Error:
+        return False

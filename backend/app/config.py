@@ -86,14 +86,14 @@ DISCOVERY_DEADLINE_SECONDS = _env_int("PAPERLENS_DISCOVERY_DEADLINE_SECONDS", 12
 DISCOVERY_TOPN = _env_int("PAPERLENS_DISCOVERY_TOPN", 0)
 # paper_enrich_cache TTL (§6.4).
 ENRICH_CACHE_TTL_DAYS = _env_int("PAPERLENS_ENRICH_CACHE_TTL_DAYS", 30)
-# Flash bucketing before the Selector (§14.7-B): the api_models.json provider
-# key of a cheap model (e.g. the flash entry). Empty = no bucketing, every
-# candidate goes to the Selector as before.
+# Bucketing before the Selector (§14.7-B): the api_models.json task key for the
+# light bucketing model (e.g. the ``subquery`` entry). Empty = no bucketing,
+# every candidate goes to the Selector as before.
 BUCKET_PROVIDER = os.environ.get("PAPERLENS_BUCKET_PROVIDER", "").strip()
-# Crawler/Follow-Up sub-query model (§8.4/§14.6): the api_models.json provider
-# key of a cheap model. Defaults to the flash entry; if that provider is not
-# configured the agent loop silently falls back to the single-query flow.
-CRAWLER_PROVIDER = os.environ.get("PAPERLENS_CRAWLER_PROVIDER", "flash").strip() or "flash"
+# Crawler/Follow-Up sub-query model (§8.4/§14.6): the api_models.json task key
+# of the light sub-query model. Defaults to the ``subquery`` entry; if that key
+# is not configured the agent loop silently falls back to the single-query flow.
+CRAWLER_PROVIDER = os.environ.get("PAPERLENS_CRAWLER_PROVIDER", "subquery").strip() or "subquery"
 # Selector few-shot examples from the discovery_feedback table (§17-10):
 # the most recent N relevant/not_relevant rows. 0 disables the feature;
 # invalid values fall back to the default rather than raising at import.

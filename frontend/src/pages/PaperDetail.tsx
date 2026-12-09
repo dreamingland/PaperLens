@@ -3,44 +3,44 @@ import {
   BookOutlined,
   CloudDownloadOutlined,
   CloudUploadOutlined,
+  CompassOutlined,
   DeleteOutlined,
+  ExclamationCircleOutlined,
   FilePdfOutlined,
   LinkOutlined,
+  MenuUnfoldOutlined,
   StarFilled,
 } from "@ant-design/icons";
-import {
-  Alert,
-  App,
-  Button,
-  Descriptions,
-  Divider,
-  Empty,
-  Segmented,
-  Spin,
-  Tabs,
-  Tag,
-  Tooltip,
-} from "antd";
+import { App } from "antd";
 import { useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, errorDetail, errorMessage } from "../api/client";
 import { GuideWorkspace } from "../components/GuideWorkspace";
 import { NoteWorkspace } from "../components/NoteWorkspace";
 import { PdfFetchModal } from "../components/PdfFetchModal";
-import type { Paper, PdfFetchResult, ReadingStatus } from "../types";
-import {
-  authorsText,
-  formatDate,
-  relevanceClass,
-  relevanceLabel,
-  venueTagStyle,
-} from "../lib/format";
+import { DeskSide } from "../components/search/DeskSide";
+import { useDeskCollapsed } from "../lib/deskLayout";
+import { authorsText, formatDate } from "../lib/format";
+import type { Paper, PdfFetchResult, ReadingStatus, Venue } from "../types";
+
+function CcfBadge({ rank }: { rank: string | null | undefined }) {
+  const cls = rank ? rank.toLowerCase() : "none";
+  const label = rank ? `CCF ${rank}` : "其它";
+  return <span className={`ccf ${cls}`}>{label}</span>;
+}
+
+const READING_STATUS_LABEL: Record<ReadingStatus, string> = {
+  unread: "未读",
+  reading: "在读",
+  done: "已读",
+};
 
 export function PaperDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { message, modal } = App.useApp();
   const [paper, setPaper] = useState<Paper | null>(null);
+  const [venues, setVenues] = useState<Venue[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -51,6 +51,7 @@ export function PaperDetail() {
     return value === "note" || value === "pdf" ? value : "guide";
   });
   const fileRef = useRef<HTMLInputElement>(null);
+  const [collapsed, setCollapsed] = useDeskCollapsed();
 
   function switchTab(key: string) {
     setTab(key);
@@ -85,6 +86,19 @@ export function PaperDetail() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
+
+  useEffect(() => {
+    let alive = true;
+    api
+      .venues()
+      .then((venueList) => {
+        if (alive) setVenues(venueList);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   async function doUpload(file: File, force = false) {
     if (!paper) return;
@@ -185,6 +199,10 @@ export function PaperDetail() {
     void load();
   }
 
+  function goField(field: string) {
+    navigate(field ? `/?field=${encodeURIComponent(field)}` : "/");
+  }
+
   const guideTab = paper ? (
     <GuideWorkspace
       paper={paper}
@@ -208,9 +226,9 @@ export function PaperDetail() {
           <FilePdfOutlined /> {paper.pdf_filename || "source.pdf"}
           {paper.page_count ? ` · ${paper.page_count} 页` : ""}
           {paper.pdf_provenance && (
-            <Tag className="fetch-source-tag">
+            <span className="fetch-source-tag">
               {paper.pdf_provenance.source_label}
-            </Tag>
+            </span>
           )}
         </span>
         <a href={paper.pdf_url || "#"} target="_blank" rel="noreferrer">
@@ -225,322 +243,395 @@ export function PaperDetail() {
     </div>
   ) : (
     <div className="tab-panel">
-      <Empty
-        className="pdf-empty"
-        description="还没有挂载 PDF。可以手动导入，或让 PaperLens 尝试从开放获取来源获取。"
-      >
+      <div className="pdf-empty">
+        <p>还没有挂载 PDF。可以手动导入，或让 PaperLens 尝试从开放获取来源获取。</p>
         <div className="pdf-empty-actions">
-          <Button
-            type="primary"
-            icon={<CloudUploadOutlined />}
+          <button
+            type="button"
+            className="btn pri"
             onClick={() => fileRef.current?.click()}
           >
-            导入 PDF
-          </Button>
-          <Button
-            icon={<CloudDownloadOutlined />}
-            onClick={() => setFetchOpen(true)}
-          >
-            尝试获取开放版
-          </Button>
+            <CloudUploadOutlined /> 导入 PDF
+          </button>
+          <button type="button" className="btn" onClick={() => setFetchOpen(true)}>
+            <CloudDownloadOutlined /> 尝试获取开放版
+          </button>
         </div>
-      </Empty>
+      </div>
     </div>
   );
 
+  const trackSession = [paper?.track, paper?.session].filter(Boolean).join(" · ");
+
   return (
-    <div className="detail-shell">
-      <div className="detail-topbar">
-        <Link to="/" className="brand compact">
-          <span className="brand-mark">P</span>
-          <span className="brand-name">PaperLens</span>
-        </Link>
-        <Button
-          type="text"
-          icon={<ArrowLeftOutlined />}
-          onClick={() => navigate("/")}
-        >
-          返回文献库
-        </Button>
-      </div>
+    <div className={collapsed ? "desk-shell collapsed" : "desk-shell"}>
+      <DeskSide
+        venues={venues}
+        field=""
+        onField={goField}
+        onCollapse={() => setCollapsed(true)}
+      />
 
-      <Spin spinning={loading}>
-        {error && (
-          <div className="error-banner detail-error">
-            {error}
-            <Button size="small" onClick={() => void load()}>
-              重试
-            </Button>
+      <main className="desk-main">
+        <div className="main-in">
+          <div className="topbar">
+            {collapsed && (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="显示侧栏"
+                title="显示侧栏"
+                onClick={() => setCollapsed(false)}
+              >
+                <MenuUnfoldOutlined />
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn ghost sm"
+              onClick={() => navigate("/")}
+            >
+              <ArrowLeftOutlined /> 返回文献库
+            </button>
+            <span className="spacer" />
+            <span className="ttl">文献阅读台</span>
           </div>
-        )}
 
-        {paper && (
-          <>
-            <header className="detail-hero">
-              <div className="tag-row">
-                <Tag className="venue-tag" style={venueTagStyle(paper.venue.color)}>
-                  {paper.venue.display_name}
-                </Tag>
-                <span className={`relevance-pill ${relevanceClass[paper.relevance]}`}>
-                  {relevanceLabel[paper.relevance]}
-                </span>
-                {paper.is_recommended && (
-                  <span className="recommend-mark">
-                    <StarFilled /> 建议优先阅读
-                  </span>
-                )}
-                {paper.needs_review && <span className="review-mark">元信息待补全</span>}
-              </div>
+          <div className="main-scroll">
+            <div className="detail-in">
+              {loading && !paper && (
+                <div>
+                  <div className="skeleton-line w-30" />
+                  <div className="skeleton-line w-90 tall" />
+                  <div className="skeleton-line w-50" />
+                  <div className="skeleton-line w-100" />
+                </div>
+              )}
 
-              <h1 className="detail-title">{paper.title}</h1>
-              <div className="detail-authors">{authorsText(paper.authors, 8)}</div>
+              {error && (
+                <div className="error-banner">
+                  {error}
+                  <button
+                    type="button"
+                    className="btn sm"
+                    onClick={() => void load()}
+                  >
+                    重试
+                  </button>
+                </div>
+              )}
 
-              <div className="detail-actions">
-                <Tooltip
-                  title={
-                    paper.has_pdf
-                      ? "打开导读页；没有导读时可一键生成"
-                      : "先导入 PDF 才能生成导读"
-                  }
-                >
-                  <span>
-                    <Button
-                      type="primary"
+              {paper && (
+                <>
+                  <div className="dtop">
+                    <div className="dmeta">
+                      <span className="vtag">{paper.venue.display_name}</span>
+                      <CcfBadge rank={paper.venue.ccf_rank} />
+                      <span>{paper.venue.year}</span>
+                      <span>{paper.venue.field_label}</span>
+                      {paper.is_recommended && (
+                        <span className="st-on">
+                          <StarFilled /> 建议优先阅读
+                        </span>
+                      )}
+                      {paper.needs_review && (
+                        <span className="st-on">元信息待补全</span>
+                      )}
+                    </div>
+                    <h1 className="dt">{paper.title}</h1>
+                    <div className="authors">{authorsText(paper.authors, 8)}</div>
+                  </div>
+
+                  <div className="dacts">
+                    <button
+                      type="button"
+                      className="btn pri"
                       disabled={!paper.has_pdf}
-                      icon={<BookOutlined />}
+                      title={
+                        paper.has_pdf
+                          ? "打开导读页；没有导读时可一键生成"
+                          : "先导入 PDF 才能生成导读"
+                      }
                       onClick={() => switchTab("guide")}
                     >
-                      {paper.has_guide ? "查看导读" : "生成导读"}
-                    </Button>
-                  </span>
-                </Tooltip>
-                <Button
-                  loading={uploading}
-                  icon={<CloudUploadOutlined />}
-                  onClick={() => fileRef.current?.click()}
-                >
-                  {paper.has_pdf ? "替换 PDF" : "导入 PDF"}
-                </Button>
-                {!paper.has_pdf && (
-                  <Button
-                    icon={<CloudDownloadOutlined />}
-                    onClick={() => setFetchOpen(true)}
-                  >
-                    尝试获取开放版
-                  </Button>
-                )}
-                {paper.has_pdf && (
-                  <Button danger icon={<DeleteOutlined />} onClick={removePdf}>
-                    移除 PDF
-                  </Button>
-                )}
-                {paper.external_url && (
-                  <Button
-                    icon={<LinkOutlined />}
-                    href={paper.external_url}
-                    target="_blank"
-                  >
-                    原文链接
-                  </Button>
-                )}
-              </div>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".pdf,application/pdf"
-                hidden
-                onChange={(event) => {
-                  const file = event.target.files?.[0];
-                  event.target.value = "";
-                  chooseFile(file);
-                }}
-              />
-            </header>
+                      <BookOutlined /> {paper.has_guide ? "查看导读" : "生成导读"}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={uploading}
+                      onClick={() => fileRef.current?.click()}
+                    >
+                      <CloudUploadOutlined /> {paper.has_pdf ? "替换 PDF" : "导入 PDF"}
+                    </button>
+                    {!paper.has_pdf && (
+                      <button
+                        type="button"
+                        className="btn"
+                        onClick={() => setFetchOpen(true)}
+                      >
+                        <CloudDownloadOutlined /> 尝试获取开放版
+                      </button>
+                    )}
+                    {paper.has_pdf && (
+                      <button
+                        type="button"
+                        className="btn danger"
+                        onClick={removePdf}
+                      >
+                        <DeleteOutlined /> 移除 PDF
+                      </button>
+                    )}
+                    {paper.external_url && (
+                      <a
+                        className="btn"
+                        href={paper.external_url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <LinkOutlined /> 原文链接
+                      </a>
+                    )}
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() =>
+                        navigate("/search", {
+                          state: {
+                            prefill: `从《${paper.title}》的参考文献中找 2023 年以来与它主题相关的论文`,
+                          },
+                        })
+                      }
+                    >
+                      <CompassOutlined /> 查找相关文献
+                    </button>
+                  </div>
 
-            {paper.needs_review && (
-              <Alert
-                className="detail-alert"
-                type="warning"
-                showIcon
-                message="该条目来自调研文档的边界列表，作者或链接可能缺失"
-                description="不影响浏览；导入 PDF 或后续补全元信息即可完善。"
-              />
-            )}
-
-            <div
-              className={`detail-grid ${
-                tab === "guide" ? "guide-mode" : tab === "note" ? "note-mode" : ""
-              }`}
-            >
-              <main className="detail-main">
-                <section className="summary-panel">
-                  <div className="section-eyebrow">CORE CONTENT</div>
-                  <p>{paper.core_content || paper.summary_short || "暂无简介"}</p>
-                  {paper.abstract && paper.abstract !== paper.core_content && (
-                    <>
-                      <Divider />
-                      <div className="section-eyebrow">ABSTRACT</div>
-                      <p className="abstract-text">{paper.abstract}</p>
-                    </>
+                  {paper.needs_review && (
+                    <div className="warn">
+                      <ExclamationCircleOutlined />
+                      <span>
+                        该条目来自调研文档的边界列表，作者或链接可能缺失；导入 PDF
+                        或后续补全元信息即可完善。
+                      </span>
+                    </div>
                   )}
-                </section>
 
-                <Tabs
-                  className="detail-tabs"
-                  activeKey={tab}
-                  onChange={switchTab}
-                  items={[
-                    { key: "guide", label: "导读", children: guideTab },
-                    { key: "note", label: "笔记", children: noteTab },
-                    {
-                      key: "pdf",
-                      label: paper.has_pdf ? "原文 PDF" : "原文 PDF (未挂载)",
-                      children: pdfTab,
-                    },
-                  ]}
-                />
-              </main>
+                  <div
+                    className={`detail-grid ${
+                      tab === "guide"
+                        ? "guide-mode"
+                        : tab === "note"
+                          ? "note-mode"
+                          : ""
+                    }`}
+                  >
+                    <main className="detail-main">
+                      <section className="dsec">
+                        <h3>CORE CONTENT</h3>
+                        <p>{paper.core_content || paper.summary_short || "暂无简介"}</p>
+                        {paper.abstract && paper.abstract !== paper.core_content && (
+                          <>
+                            <h3>ABSTRACT</h3>
+                            <p className="abstract-text">{paper.abstract}</p>
+                          </>
+                        )}
+                      </section>
 
-              <aside className="detail-aside">
-                <div className="meta-card">
-                  <div className="section-eyebrow">METADATA</div>
-                  <Descriptions
-                    column={1}
-                    size="small"
-                    colon={false}
-                    items={[
-                      {
-                        key: "venue",
-                        label: "会议/期刊",
-                        children: paper.venue.display_name,
-                      },
-                      {
-                        key: "field",
-                        label: "领域 / CCF",
-                        children: paper.venue.ccf_rank
-                          ? `${paper.venue.field_label} · CCF ${paper.venue.ccf_rank} 类`
-                          : paper.venue.field_label,
-                      },
-                      {
-                        key: "track",
-                        label: "轨道/会话",
-                        children:
-                          [paper.track, paper.session].filter(Boolean).join(" · ") ||
-                          "—",
-                      },
-                      {
-                        key: "doi",
-                        label: "DOI",
-                        children: paper.doi ? (
-                          <a
-                            href={`https://doi.org/${paper.doi}`}
-                            target="_blank"
-                            rel="noreferrer"
+                      <div className="detail-tabs">
+                        <div className="tabs" role="tablist">
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === "guide"}
+                            className={`tab${tab === "guide" ? " on" : ""}`}
+                            onClick={() => switchTab("guide")}
                           >
-                            {paper.doi}
-                          </a>
+                            导读
+                          </button>
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === "note"}
+                            className={`tab${tab === "note" ? " on" : ""}`}
+                            onClick={() => switchTab("note")}
+                          >
+                            笔记
+                          </button>
+                          <button
+                            type="button"
+                            role="tab"
+                            aria-selected={tab === "pdf"}
+                            className={`tab${tab === "pdf" ? " on" : ""}`}
+                            onClick={() => switchTab("pdf")}
+                          >
+                            {paper.has_pdf ? "原文 PDF" : "原文 PDF (未挂载)"}
+                          </button>
+                        </div>
+
+                        {tab === "pdf" ? (
+                          pdfTab
                         ) : (
-                          "—"
-                        ),
-                      },
-                      {
-                        key: "pages",
-                        label: "本地 PDF",
-                        children: paper.has_pdf
-                          ? `${paper.page_count || "?"} 页`
-                          : "未挂载",
-                      },
-                      ...(paper.pdf_provenance
-                        ? [
-                            {
-                              key: "pdf_source",
-                              label: "PDF 来源",
-                              children: paper.pdf_provenance.landing_url ? (
+                          <div className="tab-panel">
+                            {tab === "guide" ? guideTab : noteTab}
+                          </div>
+                        )}
+                      </div>
+                    </main>
+
+                    <aside className="detail-aside">
+                      <div className="meta-card">
+                        <div className="section-eyebrow">METADATA</div>
+                        <dl className="meta-list">
+                          <div>
+                            <dt>会议/期刊</dt>
+                            <dd>{paper.venue.display_name}</dd>
+                          </div>
+                          <div>
+                            <dt>领域 / CCF</dt>
+                            <dd>
+                              {paper.venue.ccf_rank
+                                ? `${paper.venue.field_label} · CCF ${paper.venue.ccf_rank} 类`
+                                : paper.venue.field_label}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>轨道/会话</dt>
+                            <dd>{trackSession || "—"}</dd>
+                          </div>
+                          <div>
+                            <dt>DOI</dt>
+                            <dd>
+                              {paper.doi ? (
                                 <a
-                                  href={paper.pdf_provenance.landing_url}
+                                  href={`https://doi.org/${paper.doi}`}
                                   target="_blank"
                                   rel="noreferrer"
                                 >
-                                  {paper.pdf_provenance.source_label}
+                                  {paper.doi}
                                 </a>
                               ) : (
-                                paper.pdf_provenance.source_label
-                              ),
-                            },
-                          ]
-                        : []),
-                      {
-                        key: "added",
-                        label: "导入日期",
-                        children: formatDate(paper.created_at),
-                      },
-                    ]}
-                  />
+                                "—"
+                              )}
+                            </dd>
+                          </div>
+                          <div>
+                            <dt>本地 PDF</dt>
+                            <dd>
+                              {paper.has_pdf
+                                ? `${paper.page_count || "?"} 页`
+                                : "未挂载"}
+                            </dd>
+                          </div>
+                          {paper.pdf_provenance && (
+                            <div>
+                              <dt>PDF 来源</dt>
+                              <dd>
+                                {paper.pdf_provenance.landing_url ? (
+                                  <a
+                                    href={paper.pdf_provenance.landing_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    {paper.pdf_provenance.source_label}
+                                  </a>
+                                ) : (
+                                  paper.pdf_provenance.source_label
+                                )}
+                              </dd>
+                            </div>
+                          )}
+                          <div>
+                            <dt>导入日期</dt>
+                            <dd>{formatDate(paper.created_at)}</dd>
+                          </div>
+                        </dl>
 
-                  <div className="reading-status">
-                    <span>阅读状态</span>
-                    <Segmented
-                      size="small"
-                      value={paper.reading_status}
-                      onChange={(value) =>
-                        void updateReadingStatus(value as ReadingStatus)
-                      }
-                      options={[
-                        { label: "未读", value: "unread" },
-                        { label: "在读", value: "reading" },
-                        { label: "已读", value: "done" },
-                      ]}
-                    />
+                        <div className="reading-status">
+                          <span>阅读状态</span>
+                          <div className="pills">
+                            {(
+                              ["unread", "reading", "done"] as ReadingStatus[]
+                            ).map((status) => (
+                              <button
+                                key={status}
+                                type="button"
+                                className={`pill${
+                                  paper.reading_status === status ? " on" : ""
+                                }`}
+                                onClick={() => void updateReadingStatus(status)}
+                              >
+                                {READING_STATUS_LABEL[status]}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {paper.tags.length > 0 && (
+                          <div className="meta-tags">
+                            {paper.tags.map((tag) => (
+                              <span className="mini" key={tag}>
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {paper.links.length > 0 && (
+                          <div className="meta-links">
+                            {paper.links.map((link) => (
+                              <a
+                                key={`${link.kind}-${link.url}`}
+                                href={link.url}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <LinkOutlined /> {link.label || link.kind}
+                              </a>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="next-card">
+                        <div className="section-eyebrow">NEXT</div>
+                        <p>
+                          M1 导读、M2 阅读笔记与开放 PDF 获取已完成；
+                          M3 将支持标题/链接搜索并导入新文献。
+                        </p>
+                        <div className="local-note">
+                          <FilePdfOutlined /> PDF 仅保存在本机
+                        </div>
+                      </div>
+                    </aside>
                   </div>
-
-                  {paper.tags.length > 0 && (
-                    <div className="meta-tags">
-                      {paper.tags.map((tag) => (
-                        <Tag key={tag}>{tag}</Tag>
-                      ))}
-                    </div>
-                  )}
-
-                  {paper.links.length > 0 && (
-                    <div className="meta-links">
-                      {paper.links.map((link) => (
-                        <Button
-                          key={`${link.kind}-${link.url}`}
-                          size="small"
-                          type="link"
-                          href={link.url}
-                          target="_blank"
-                          className="link-button"
-                        >
-                          <LinkOutlined /> {link.label || link.kind}
-                        </Button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <div className="next-card">
-                  <div className="section-eyebrow">NEXT</div>
-                  <p>
-                    M1 导读、M2 阅读笔记与开放 PDF 获取已完成；
-                    M3 将支持标题/链接搜索并导入新文献。
-                  </p>
-                  <div className="local-note">
-                    <FilePdfOutlined /> PDF 仅保存在本机
-                  </div>
-                </div>
-              </aside>
+                </>
+              )}
             </div>
+          </div>
+        </div>
+      </main>
 
-            <PdfFetchModal
-              paper={paper}
-              open={fetchOpen}
-              onClose={() => setFetchOpen(false)}
-              onAttached={handleFetchAttached}
-            />
-          </>
-        )}
-      </Spin>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".pdf,application/pdf"
+        hidden
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = "";
+          chooseFile(file);
+        }}
+      />
+
+      {paper && (
+        <PdfFetchModal
+          paper={paper}
+          open={fetchOpen}
+          onClose={() => setFetchOpen(false)}
+          onAttached={handleFetchAttached}
+        />
+      )}
     </div>
   );
 }

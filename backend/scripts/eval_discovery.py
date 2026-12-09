@@ -315,7 +315,7 @@ def run_one(query_text: str, *, pipeline: str, mode: str, timeout: int | None) -
     if timeout:
         config.DISCOVERY_DEADLINE_SECONDS = timeout
     with db_session() as conn:
-        job_id = create_job(conn, None, "discovery_search")
+        job_id = create_job(conn, None, "discovery_search", source="eval")
     started = time.monotonic()
     ds.run_discovery_job(job_id, query_text, [], mode)
     elapsed = time.monotonic() - started

@@ -453,3 +453,68 @@ def test_enrich_candidates_s2_failure_stays_silent(monkeypatch):
     assert candidate["abstract"] is None
     assert ctx.warnings == []  # S2 跳缺席不写 warning（设计：静默降级）
     assert "budget_exceeded" not in funnel
+
+
+def test_enrich_skips_hops_when_source_connection_dead(monkeypatch):
+    """本任务某来源连接级失败（ConnectError/ConnectTimeout）→ 富集对同一
+    endpoint 的跳次（OpenAlex 批/S2 批/标题补配/arXiv）全部不再发起。"""
+    called: dict = {"openalex": False, "s2": False, "title": False, "arxiv": False}
+
+    monkeypatch.setattr(
+        ds, "_openalex_by_dois", lambda _c, _d: called.__setitem__("openalex", True)
+    )
+    monkeypatch.setattr(
+        ds, "_s2_by_dois", lambda _c, _d: called.__setitem__("s2", True)
+    )
+    monkeypatch.setattr(
+        ds, "_title_match_openalex", lambda _c, _i: called.__setitem__("title", True)
+    )
+    monkeypatch.setattr(
+        ds, "_arxiv_by_ids", lambda _c, _i: called.__setitem__("arxiv", True)
+    )
+    monkeypatch.setattr(_crossref, "works_by_dois", lambda _c, _d: {})
+
+    candidates = [
+        _candidate("Dead OA Paper", doi="10.9999/dead.oa"),
+        _candidate("Dead S2 Paper"),
+        _candidate("Dead arXiv Paper", arxiv_id="2401.00001"),
+    ]
+    funnel: dict = {}
+    ds._enrich_candidates(
+        None,
+        _ctx(),
+        candidates,
+        deadline=float("inf"),
+        funnel=funnel,
+        dead_sources={"openalex", "semantic_scholar", "arxiv", "arxiv_preprints"},
+    )
+    assert called == {"openalex": False, "s2": False, "title": False, "arxiv": False}
+    assert funnel["enriched"] == 0
+    assert "title_matched" not in funnel
+    assert "budget_exceeded" not in funnel
+
+
+def test_enrich_title_match_skips_fully_enriched_entries(monkeypatch):
+    """无 DOI 但缓存已补全（有摘要+被引）的候选不再发起标题匹配。"""
+    matched: list[str] = []
+
+    monkeypatch.setattr(ds, "_openalex_by_dois", lambda _c, _d: {})
+    monkeypatch.setattr(ds, "_s2_by_dois", lambda _c, _d: {})
+    monkeypatch.setattr(_crossref, "works_by_dois", lambda _c, _d: {})
+
+    def fake_title_match(_client, item):
+        matched.append(item["title"])
+        return None
+
+    monkeypatch.setattr(ds, "_title_match_openalex", fake_title_match)
+
+    candidates = [
+        _candidate("Complete No-Doi Paper", abstract="done", citation_count=7),
+        _candidate("Hungry No-Doi Paper"),
+    ]
+    funnel: dict = {}
+    ds._enrich_candidates(
+        None, _ctx(), candidates, deadline=float("inf"), funnel=funnel
+    )
+    assert matched == ["Hungry No-Doi Paper"]
+    assert funnel["title_matched"] == 1
