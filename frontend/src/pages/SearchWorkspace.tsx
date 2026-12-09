@@ -1716,15 +1716,15 @@ export function SearchWorkspace() {
           autosizeTa(event.currentTarget);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && !event.shiftKey) {
+          if (event.key === "Enter" && event.ctrlKey) {
             event.preventDefault();
             void send();
           }
         }}
         placeholder={
           searchIntent
-            ? "描述检索需求，如：从 ICSE 2025 找异常检测相关论文（Enter 发送，Shift+Enter 换行）"
-            : "针对本次结果追问，如：只看 2024 年的、哪些用了大模型（Enter 发送）"
+            ? "描述检索需求，如：从 ICSE 2025 找异常检测相关论文（Ctrl+Enter 发送，Enter 换行）"
+            : "针对本次结果追问，如：只看 2024 年的、哪些用了大模型（Ctrl+Enter 发送，Enter 换行）"
         }
         disabled={anyRunning || sending}
       />
@@ -1805,7 +1805,7 @@ export function SearchWorkspace() {
           ))}
         </div>
         <div className="cfoot">
-          Enter 发送 · Shift+Enter 换行 · 检索在后台运行，切换工作台不会中断
+          Ctrl+Enter 发送 · Enter 换行 · 检索在后台运行，切换工作台不会中断
         </div>
       </div>
     );
