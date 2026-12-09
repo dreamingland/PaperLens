@@ -11,6 +11,7 @@ import type {
   DiscoveryRunMode,
   DiscoverySession,
   DiscoveryTraceStep,
+  DblpIndexStatus,
   DblpRefreshState,
 } from "../types";
 
@@ -224,15 +225,29 @@ export function funnelSteps(funnel: DiscoveryFunnel): string[] {
 export function dblpStatusText(state: DblpRefreshState): string {
   const index = state.index;
   if (index.status === "ready") {
-    const age =
-      index.age_days != null ? `，${Math.round(index.age_days)} 天前构建` : "";
-    return `已就绪（${(index.record_count ?? 0).toLocaleString()} 条${age}）`;
+    return `已就绪（${(index.record_count ?? 0).toLocaleString()} 条）`;
   }
   if (index.status === "stale") {
-    const built = index.built_at ? `，构建于 ${index.built_at.slice(0, 10)}` : "";
-    return `已过期（>${index.max_age_days} 天${built}）`;
+    return `已过期（>${index.max_age_days} 天未更新）`;
   }
   return "未构建（首次启动会在后台自动下载，期间检索不受影响）";
+}
+
+/** 距上次构建的相对时长：刚刚 / N 分钟前 / N 小时前 / N 天前 / N 个月前 / N 年前。 */
+export function dblpAgeText(index: DblpIndexStatus): string {
+  if (!index.built_at) return "";
+  const ms = Date.now() - new Date(index.built_at).getTime();
+  if (!Number.isFinite(ms) || ms < 0) return "";
+  const minutes = Math.floor(ms / 60000);
+  if (minutes < 1) return "刚刚";
+  if (minutes < 60) return `${minutes} 分钟前`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} 小时前`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} 天前`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `${months} 个月前`;
+  return `${Math.floor(months / 12)} 年前`;
 }
 
 /* ---------- 结果行：复合排序与筛选 ---------- */

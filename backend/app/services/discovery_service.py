@@ -119,6 +119,20 @@ SELECTOR_BATCH = 20  # candidates per Selector LLM call (§14.2)
 SELECTOR_MIN_SECONDS = 20  # 排序保底：前序阶段超支时给 Selector 垫出的最短时间
 RANK_FIELD_WARN_VENUES = 60  # B′: warn when rank/field covers more venues than this
 SELECTOR_MAX_TOKENS = 2500  # §14.7-F output cap
+# 打分 JSON 解析失败：重试一次（追加强制 JSON 提示），仍失败该批走无分兜底；
+# llm_calls.error 存响应前 N 字以便事后定位坏 JSON 的形状。
+SELECTOR_RETRY_NOTE = (
+    "\n\n上一次输出无法解析。请严格只输出一个 JSON 对象，格式："
+    '{"results": [{"index": 1, "score": 85, "reason": "不超过40字的中文理由"}]}，'
+    "不要输出任何其他文字、解释或代码块标记。"
+)
+SELECTOR_JUDGE_FAILED_REASON = "本批模型打分失败，未经精判"
+SELECTOR_JUDGE_TIMEOUT_REASON = "排序时限不足，未经精判"
+SELECTOR_PARSE_EXCERPT_CHARS = 300
+# 2026-12-09 真机探针通过（/tmp/paperlens_json_mode_probe.py）：endpoint 支持
+# response_format=json_object，selector 形状提示词返回可解析 JSON。从源头压掉
+# 坏 JSON；置 False 即整体回退到普通模式。
+SELECTOR_JSON_MODE = True
 SHORT_CIRCUIT_SCORE = 70  # §14.3 heuristic pass score (below typical LLM matches)
 # Phase 2c agent loop (§8.4/§9/§14.4):
 FOLLOWUP_MIN_DISPLAYED = 10  # balanced/deep 首轮展示少于该值触发一次追问
@@ -2292,8 +2306,11 @@ def _select_candidates(
     with no hard constraints and no LLM at all, a strong keyword title hit
     passes (SHORT_CIRCUIT_SCORE is kept below typical LLM relevance scores).
 
-    返回 (展示候选, 已评分被截掉, 排序是否完整)。第二项供会话内结果分析的
-    召回池使用：已过阈值但被 max_display 截掉的候选编号排在展示集之后。"""
+    返回 (展示候选, 已评分被截掉, 是否整体失败)。第二项供会话内结果分析的
+    召回池使用：已过阈值但被 max_display 截掉的候选编号排在展示集之后。
+    个别批打分失败/超时不再算整体失败：该批候选以 score=None 附在展示集
+    末尾（rest 本就按关键词相关度排序，附尾顺序即相关度序），仅在全部
+    批次都没打出分时才走 _fallback_rank 整体降级。"""
     if not candidates:
         return [], [], True
 
@@ -2429,33 +2446,67 @@ def _select_candidates(
 必须覆盖所有候选，按 index 对应。"""
 
     scores: dict[int, tuple[int, str]] = {}
-    rank_ok = True
+    unjudged: list[tuple[dict[str, Any], str]] = []  # 失败/超时批：不再整批丢弃
+    retried_batches = 0
     for start in range(0, len(rest), SELECTOR_BATCH):
         batch = rest[start : start + SELECTOR_BATCH]
         if deadline is not None and time.monotonic() > deadline:
             if funnel is not None:
                 funnel.setdefault("budget_exceeded", []).append("selecting")
-            rank_ok = False
+            unjudged.extend(
+                (candidate, SELECTOR_JUDGE_TIMEOUT_REASON)
+                for candidate in rest[start:]
+            )
             break
         prompt = _prompt(batch)
-        try:
-            response = sync_chat(
-                [{"role": "user", "content": prompt}],
-                temperature=0.2,
-                max_tokens=SELECTOR_MAX_TOKENS,
+        parsed: list[Any] | None = None
+        for attempt in (0, 1):  # 首次 + 解析失败重试一次
+            if attempt and deadline is not None and time.monotonic() > deadline:
+                break  # 没余量就不重试，该批走无分兜底
+            try:
+                response = sync_chat(
+                    [
+                        {
+                            "role": "user",
+                            "content": (
+                                prompt if attempt == 0 else prompt + SELECTOR_RETRY_NOTE
+                            ),
+                        }
+                    ],
+                    temperature=0.2,
+                    max_tokens=SELECTOR_MAX_TOKENS,
+                    json_mode=SELECTOR_JSON_MODE,
+                )
+            except LLMError:
+                break  # 调用本身失败不重试，该批走无分兜底
+            payload = parse_json_loose(response.content)
+            rows = payload.get("results")
+            parsed_ok = isinstance(rows, list)
+            with db_session() as conn:
+                log_llm_response(
+                    conn,
+                    response,
+                    purpose="discovery_rerank",
+                    job_id=job_id,
+                    status="success" if parsed_ok else "parse_error",
+                    error=(
+                        None
+                        if parsed_ok
+                        else response.content[:SELECTOR_PARSE_EXCERPT_CHARS]
+                    ),
+                )
+                conn.commit()
+            if parsed_ok:
+                parsed = rows
+                break
+            if attempt == 0:
+                retried_batches += 1
+        if parsed is None:
+            unjudged.extend(
+                (candidate, SELECTOR_JUDGE_FAILED_REASON) for candidate in batch
             )
-        except LLMError:
-            rank_ok = False
             continue
-        with db_session() as conn:
-            log_llm_response(conn, response, purpose="discovery_rerank", job_id=job_id)
-            conn.commit()
-        payload = parse_json_loose(response.content)
-        results = payload.get("results")
-        if not isinstance(results, list):
-            rank_ok = False
-            continue
-        for item in results:
+        for item in parsed:
             if not isinstance(item, dict):
                 continue
             index = _to_int(item.get("index"))
@@ -2467,6 +2518,8 @@ def _select_candidates(
             reason = str(item.get("reason") or "").strip()[:200]
             scores[start + index - 1] = (score, reason)
 
+    if retried_batches and funnel is not None:
+        funnel["selector_retried"] = retried_batches
     if not scores and not scored:
         return _fallback_rank(candidates, max_display), [], False
     for position, candidate in enumerate(rest):
@@ -2475,7 +2528,17 @@ def _select_candidates(
             scored.append({**candidate, "score": hit[0], "reason": hit[1]})
     scored.sort(key=lambda item: item["score"], reverse=True)
     filtered = [item for item in scored if item["score"] >= threshold]
-    return filtered[:max_display], filtered[max_display:], rank_ok
+    display = filtered[:max_display]
+    if unjudged:
+        # 失败/超时批附在展示集末尾，复合排序的 -1 档（_display_sort_key）会
+        # 把无分项沉底；超出 max_display 的部分由调用方 [:max_display] 截去。
+        if funnel is not None:
+            funnel["selector_unjudged"] = len(unjudged)
+        display = display + [
+            {**candidate, "score": None, "reason": reason}
+            for candidate, reason in unjudged
+        ]
+    return display, filtered[max_display:], True
 
 
 # ---------------------------------------------------------------------------
@@ -3364,6 +3427,12 @@ def run_discovery_job(
     )
     if not rank_ok:
         warnings.append("智能排序不可用，已按关键词相关度展示候选")
+    elif funnel.get("selector_unjudged"):
+        # 部分批打分失败/超时：不再弹「排序不可用」，改轻提示（候选已无分附尾）。
+        warnings.append(
+            f"智能排序部分失败：{funnel['selector_unjudged']} 篇候选未经精判，"
+            "已按关键词相关度排在结果末尾"
+        )
     if reference_mode and candidates and not displayed:
         warnings.append(f"《{reference_short}》的参考文献中没有找到与主题足够相关的文献")
 

@@ -45,6 +45,7 @@ import {
   TRACE_ACTION_LABELS,
   candidateYearOptions,
   chipQuery,
+  dblpAgeText,
   dblpStatusText,
   funnelSteps,
   groupSessions,
@@ -2018,7 +2019,7 @@ export function SearchWorkspace() {
             </nav>
 
             {dblp && (
-              <div className="side-foot">
+              <div className="side-foot dblp">
                 {dblpJob ? (
                   <>
                     <span className="t">
@@ -2027,7 +2028,7 @@ export function SearchWorkspace() {
                         DBLP 索引 · {DBLP_STAGE_LABELS[dblpJob.stage] || dblpJob.stage}
                       </span>
                     </span>
-                    <div className="pbar" style={{ flex: 1 }}>
+                    <div className="pbar">
                       <i style={{ width: `${dblpJob.progress ?? 0}%` }} />
                     </div>
                   </>
@@ -2042,8 +2043,13 @@ export function SearchWorkspace() {
                       onClick={() => void startDblpRefresh()}
                       disabled={dblp.refresh_running}
                     >
-                      {dblp.index.status === "missing" ? "立即下载构建" : "手动更新"}
+                      {dblp.index.status === "missing" ? "立即下载构建" : "更新"}
                     </button>
+                    <span className="dblp-age">
+                      {dblpAgeText(dblp.index)
+                        ? `上次更新 ${dblpAgeText(dblp.index)}`
+                        : ""}
+                    </span>
                   </>
                 )}
               </div>

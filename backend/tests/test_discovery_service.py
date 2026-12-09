@@ -1131,6 +1131,38 @@ def test_run_discovery_job_rerank_fallback(monkeypatch):
     assert any("智能排序不可用" in warning for warning in result["warnings"])
 
 
+def test_run_discovery_job_partial_selector_failure_warns_lightly(monkeypatch):
+    calls: list[str] = []
+
+    def source(client, ctx):
+        return [
+            _candidate(
+                f"Partial Failure Paper {i:02d}", "openalex", doi=f"10.9999/unit.pf{i}"
+            )
+            for i in range(25)
+        ]
+
+    def flaky_chat(messages, **kwargs):
+        text = "\n".join(str(message.get("content")) for message in messages)
+        if "筛选助手" in text:
+            calls.append(text)
+            if len(calls) <= 2:  # batch 1: original + retry both unparseable
+                return _response("一段没有 JSON 的话")
+            indices = [int(value) for value in re.findall(r"^\[(\d+)\]", text, re.M)]
+            return _response(json.dumps({"results": [{"index": i, "score": 80, "reason": "r"} for i in indices]}))
+        return _response(json.dumps(PLAN_PAYLOAD))
+
+    job, result = _run_job(
+        monkeypatch, [("openalex", "Fake", source)], sync_chat=flaky_chat
+    )
+    assert job["status"] == "succeeded"
+    assert result["ranking_fallback"] is False  # partial failure ≠ 排序整体不可用
+    assert any("智能排序部分失败" in warning for warning in result["warnings"])
+    assert not any("智能排序不可用" in warning for warning in result["warnings"])
+    scores = [item["score"] for item in result["candidates"]]
+    assert any(score == 80 for score in scores) and any(score is None for score in scores)
+
+
 def test_run_discovery_job_regime_a_skips_arxiv_and_labels_range(monkeypatch):
     called = {"arxiv": False, "conference": 0}
     seen: dict = {}
@@ -1317,6 +1349,105 @@ def test_select_candidates_constraints_block_short_circuit(monkeypatch):
     )
     assert rank_ok is True and prompts  # the Selector judged it, no short-circuit
     assert displayed[0]["score"] == 80
+
+
+def test_select_candidates_parse_failure_retries_once(monkeypatch):
+    calls: list[tuple[str, bool]] = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append((messages[0]["content"], bool(kwargs.get("json_mode"))))
+        if len(calls) == 1:
+            return _response("抱歉，这一批我无法判断。")  # no JSON at all
+        return _response(json.dumps({"results": [{"index": 1, "score": 75, "reason": "r"}]}))
+
+    monkeypatch.setattr(ds, "sync_chat", fake_chat)
+    monkeypatch.setattr(ds, "log_llm_response", lambda *a, **k: None)
+    ctx = ds.SearchContext(query="q", keywords=["agent"], regime="B")
+    funnel: dict = {}
+    displayed, _judged_cut, rank_ok = ds._select_candidates(
+        ctx, {"topic": "t"}, [_candidate("Agent Paper", "dblp")], "job_x", funnel=funnel
+    )
+    assert len(calls) == 2
+    assert calls[1][0].startswith(calls[0][0])  # retry = prompt + 强制 JSON 提示
+    assert all(json_mode for _content, json_mode in calls)  # 两次都走 json_object 模式
+    assert rank_ok is True
+    assert funnel["selector_retried"] == 1
+    assert "selector_unjudged" not in funnel
+    assert displayed[0]["score"] == 75
+
+
+def test_select_candidates_partial_failure_appends_unjudged(monkeypatch):
+    calls: list[str] = []
+    logged: list[tuple[str | None, str | None]] = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages[0]["content"])
+        if len(calls) <= 2:  # batch 1: original + retry both unparseable
+            return _response("一段没有 JSON 的话")
+        indices = [int(value) for value in re.findall(r"^\[(\d+)\]", messages[0]["content"], re.M)]
+        return _response(json.dumps({"results": [{"index": i, "score": 80, "reason": "r"} for i in indices]}))
+
+    def fake_log(_conn, _response, **kwargs):
+        logged.append((kwargs.get("status"), kwargs.get("error")))
+
+    monkeypatch.setattr(ds, "sync_chat", fake_chat)
+    monkeypatch.setattr(ds, "log_llm_response", fake_log)
+    ctx = ds.SearchContext(query="q", keywords=["agent"], regime="B")
+    funnel: dict = {}
+    candidates = [_candidate(f"Paper {i:02d}", "dblp") for i in range(25)]
+    displayed, _judged_cut, rank_ok = ds._select_candidates(
+        ctx, {"topic": "t"}, candidates, "job_x", max_display=50, funnel=funnel
+    )
+    assert len(calls) == 3  # batch 1 original + retry, batch 2 single success
+    assert logged == [("parse_error", "一段没有 JSON 的话")] * 2 + [("success", None)]
+    assert rank_ok is True  # partial failure no longer degrades the whole ranking
+    assert funnel["selector_retried"] == 1 and funnel["selector_unjudged"] == 20
+    assert all(item["score"] == 80 for item in displayed[:5])
+    assert all(item["score"] is None for item in displayed[5:])
+    assert all(item["reason"] == ds.SELECTOR_JUDGE_FAILED_REASON for item in displayed[5:])
+
+
+def test_select_candidates_total_failure_keeps_keyword_fallback(monkeypatch):
+    calls: list[str] = []
+
+    def fake_chat(messages, **kwargs):
+        calls.append(messages[0]["content"])
+        return _response("仍然不是 JSON")
+
+    monkeypatch.setattr(ds, "sync_chat", fake_chat)
+    monkeypatch.setattr(ds, "log_llm_response", lambda *a, **k: None)
+    ctx = ds.SearchContext(query="q", keywords=["agent"], regime="B")
+    displayed, _judged_cut, rank_ok = ds._select_candidates(
+        ctx, {"topic": "t"}, [_candidate("Agent Paper", "dblp")], "job_x"
+    )
+    assert rank_ok is False  # every batch failed → the old global fallback stands
+    assert len(calls) == 2  # original + retry were both attempted first
+    assert displayed[0]["score"] is None and displayed[0]["reason"] is None
+
+
+def test_select_candidates_deadline_tail_appends_timeout_unjudged(monkeypatch):
+    def fake_chat(messages, **kwargs):
+        time.sleep(0.1)  # one call burns the whole budget
+        indices = [int(value) for value in re.findall(r"^\[(\d+)\]", messages[0]["content"], re.M)]
+        return _response(json.dumps({"results": [{"index": i, "score": 80, "reason": "r"} for i in indices]}))
+
+    monkeypatch.setattr(ds, "sync_chat", fake_chat)
+    monkeypatch.setattr(ds, "log_llm_response", lambda *a, **k: None)
+    ctx = ds.SearchContext(query="q", keywords=["agent"], regime="B")
+    funnel: dict = {}
+    candidates = [_candidate(f"Paper {i:02d}", "dblp") for i in range(25)]
+    displayed, _judged_cut, rank_ok = ds._select_candidates(
+        ctx, {"topic": "t"}, candidates, "job_x", max_display=50,
+        deadline=time.monotonic() + 0.05, funnel=funnel,
+    )
+    assert rank_ok is True
+    assert funnel["budget_exceeded"] == ["selecting"]
+    assert funnel["selector_unjudged"] == 5
+    assert all(item["score"] == 80 for item in displayed[:20])
+    assert all(
+        item["score"] is None and item["reason"] == ds.SELECTOR_JUDGE_TIMEOUT_REASON
+        for item in displayed[20:]
+    )
 
 
 def test_enumerate_source_dblp_rows_and_crossref_fallback(monkeypatch):

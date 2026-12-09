@@ -74,6 +74,7 @@ def sync_chat(
     max_tokens: int | None = None,
     temperature: float = 0.3,
     thinking: bool = False,
+    json_mode: bool = False,
 ) -> LLMResponse:
     cfg = _provider_config(provider)
     client = OpenAI(api_key=cfg["api_key"], base_url=cfg["api_base"], timeout=600)
@@ -85,6 +86,7 @@ def sync_chat(
             max_tokens=max_tokens or cfg.get("max_tokens", 4096),
             temperature=temperature,
             extra_body=_extra_body(cfg, thinking),
+            **({"response_format": {"type": "json_object"}} if json_mode else {}),
         )
     except Exception as exc:
         raise LLMError(f"{cfg.get('display_name', provider)} 调用失败：{type(exc).__name__}") from exc
