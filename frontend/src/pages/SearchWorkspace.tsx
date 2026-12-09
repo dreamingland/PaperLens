@@ -896,6 +896,27 @@ export function SearchWorkspace() {
       });
   }
 
+  /** 候选 → /import 条目；列表批量导入与抽屉单篇导入共用。 */
+  function discoveryItem(candidate: DiscoveryCandidate) {
+    return {
+      title: candidate.title,
+      authors: candidate.authors,
+      abstract: candidate.abstract,
+      venue: candidate.venue,
+      venue_name: candidate.venue_name,
+      year: candidate.year,
+      doi: candidate.doi,
+      arxiv_id: candidate.arxiv_id,
+      url: candidate.url,
+      pdf_url: candidate.pdf_url,
+      citation_count: candidate.citation_count,
+      sources: candidate.sources,
+      score: candidate.score,
+      reason: candidate.reason,
+      reference_of: candidate.reference_of || undefined,
+    };
+  }
+
   async function importSelected(jobId: string, query: string) {
     const result = results[jobId];
     if (!result) return;
@@ -911,23 +932,7 @@ export function SearchWorkspace() {
     setImportingJob(jobId);
     try {
       const response = await api.importDiscoveredPapers({
-        items: items.map((candidate: DiscoveryCandidate) => ({
-          title: candidate.title,
-          authors: candidate.authors,
-          abstract: candidate.abstract,
-          venue: candidate.venue,
-          venue_name: candidate.venue_name,
-          year: candidate.year,
-          doi: candidate.doi,
-          arxiv_id: candidate.arxiv_id,
-          url: candidate.url,
-          pdf_url: candidate.pdf_url,
-          citation_count: candidate.citation_count,
-          sources: candidate.sources,
-          score: candidate.score,
-          reason: candidate.reason,
-          reference_of: candidate.reference_of || undefined,
-        })),
+        items: items.map(discoveryItem),
         relevance: relevanceByJob[jobId] || "core",
         query,
         job_id: jobId,
@@ -946,6 +951,40 @@ export function SearchWorkspace() {
           : `已把 ${response.imported} 篇文献加入文献库`;
         pushToast(
           text,
+          { label: "在文献阅读台中查看", onClick: () => navigate("/") },
+          8000,
+        );
+      } else if (response.skipped.length > 0) {
+        pushToast("没有导入新文献：所选条目均已在库中或写入失败");
+      }
+    } catch (error) {
+      pushToast(errorMessage(error));
+    } finally {
+      setImportingJob(null);
+    }
+  }
+
+  /** 检索结果抽屉：导入当前预览的这一篇（与列表勾选无关，不再静默空转）。 */
+  async function importDrawerCandidate(
+    jobId: string,
+    query: string,
+    candidate: DiscoveryCandidate,
+  ) {
+    setImportingJob(jobId);
+    try {
+      const response = await api.importDiscoveredPapers({
+        items: [discoveryItem(candidate)],
+        relevance: relevanceByJob[jobId] || "core",
+        query,
+        job_id: jobId,
+      });
+      setImportedCids((previous) => ({
+        ...previous,
+        [jobId]: [...(previous[jobId] || []), candidate.cid],
+      }));
+      if (response.imported > 0) {
+        pushToast(
+          "已把 1 篇文献加入文献库",
           { label: "在文献阅读台中查看", onClick: () => navigate("/") },
           8000,
         );
@@ -2247,7 +2286,11 @@ export function SearchWorkspace() {
                     )
                   }
                   onClick={async () => {
-                    await importSelected(drawerHit.job, drawerHit.query);
+                    await importDrawerCandidate(
+                      drawerHit.job,
+                      drawerHit.query,
+                      drawerHit.candidate,
+                    );
                     setDrawerCid(null);
                   }}
                 >

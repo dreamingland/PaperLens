@@ -1,4 +1,4 @@
-import { CloudUploadOutlined, MenuFoldOutlined } from "@ant-design/icons";
+import { MenuFoldOutlined } from "@ant-design/icons";
 import { useNavigate } from "react-router-dom";
 import { computeFieldGroups, computeVenueStats } from "../../lib/venueStats";
 import type { Venue } from "../../types";
@@ -12,13 +12,11 @@ export function DeskSide({
   venues,
   field,
   onField,
-  onImport,
   onCollapse,
 }: {
   venues: Venue[];
   field: string;
   onField: (field: string) => void;
-  onImport?: () => void;
   onCollapse?: () => void;
 }) {
   const navigate = useNavigate();
@@ -45,17 +43,6 @@ export function DeskSide({
             </span>
           </button>
           <span className="spacer" />
-          {onImport && (
-            <button
-              type="button"
-              className="icon-btn"
-              title="导入 PDF"
-              aria-label="导入 PDF"
-              onClick={onImport}
-            >
-              <CloudUploadOutlined />
-            </button>
-          )}
           {onCollapse && (
             <button
               type="button"

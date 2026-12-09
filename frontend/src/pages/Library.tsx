@@ -200,7 +200,6 @@ export function Library() {
         venues={venues}
         field={field}
         onField={changeField}
-        onImport={() => setImportOpen(true)}
         onCollapse={() => setCollapsed(true)}
       />
 

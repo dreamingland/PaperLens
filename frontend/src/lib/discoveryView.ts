@@ -225,7 +225,7 @@ export function funnelSteps(funnel: DiscoveryFunnel): string[] {
 export function dblpStatusText(state: DblpRefreshState): string {
   const index = state.index;
   if (index.status === "ready") {
-    return `已就绪（${(index.record_count ?? 0).toLocaleString()} 条）`;
+    return `DBLP（${(index.record_count ?? 0).toLocaleString()} 条）`;
   }
   if (index.status === "stale") {
     return `已过期（>${index.max_age_days} 天未更新）`;

@@ -568,7 +568,8 @@
 .side-foot.dblp .dblp-age {
   width: 100%;
   flex: none;
-  font-size: 11.5px;
+  margin-top: -5px;
+  font-size: 11px;
   color: var(--faint);
 }
 
