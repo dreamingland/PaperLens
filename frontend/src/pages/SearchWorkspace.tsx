@@ -57,13 +57,12 @@ import {
   type ResultSort,
 } from "../lib/discoveryView";
 import { WorkspaceSwitch } from "../components/search/WorkspaceSwitch";
-import { AnalysisCard, FilterCardView } from "../components/search/AnalysisCard";
+import { AnalysisCard } from "../components/search/AnalysisCard";
 import { MarkdownArticle } from "../components/MarkdownArticle";
 import type {
   DiscoveryAnalysisResult,
   DiscoveryCandidate,
   DiscoveryFeedbackAction,
-  DiscoveryFilterCard,
   DiscoveryPoolEntry,
   DiscoveryResult,
   DiscoveryRunMode,
@@ -227,7 +226,6 @@ export function SearchWorkspace() {
 
   // 分析任务的流式状态（按 job_id 键）：文字增量、筛选卡片、阶段文案
   const [streamText, setStreamText] = useState<Record<string, string>>({});
-  const [liveCards, setLiveCards] = useState<Record<string, DiscoveryFilterCard>>({});
   const [analysisStage, setAnalysisStage] = useState<Record<string, string>>({});
   // 一次性开关：「追问」（默认，走 /turn 智能路由）｜「检索」（强制检索）
   const [turnIntent, setTurnIntent] = useState<"analysis" | "search">("analysis");
@@ -444,11 +442,6 @@ export function SearchWorkspace() {
       delete next[jobId];
       return next;
     });
-    setLiveCards((previous) => {
-      const next = { ...previous };
-      delete next[jobId];
-      return next;
-    });
     setAnalysisStage((previous) => {
       const next = { ...previous };
       delete next[jobId];
@@ -470,7 +463,7 @@ export function SearchWorkspace() {
       }
     });
 
-    // 分析任务专属事件：阶段文案 / 筛选卡片 / 文字增量
+    // 分析任务专属事件：阶段文案 / 文字增量
     source.addEventListener("status", (event) => {
       try {
         const data = JSON.parse((event as MessageEvent).data) as {
@@ -482,17 +475,6 @@ export function SearchWorkspace() {
             [jobId]: data.message!,
           }));
         }
-      } catch {
-        /* ignore malformed frame */
-      }
-    });
-
-    source.addEventListener("tool", (event) => {
-      try {
-        const card = JSON.parse(
-          (event as MessageEvent).data,
-        ) as DiscoveryFilterCard;
-        setLiveCards((previous) => ({ ...previous, [jobId]: card }));
       } catch {
         /* ignore malformed frame */
       }
@@ -1377,7 +1359,6 @@ export function SearchWorkspace() {
 
     if (running) {
       const stage = analysisStage[jobId] || live?.message || "理解问题…";
-      const card = liveCards[jobId];
       const text = streamText[jobId] || "";
       return (
         <div key={msg.id} className="acard running">
@@ -1389,12 +1370,6 @@ export function SearchWorkspace() {
             <div className="aanswer streaming">
               <MarkdownArticle markdown={text} />
             </div>
-          )}
-          {card && (
-            <FilterCardView
-              card={card}
-              onOpenPaper={(entry) => openPoolEntry(entry, card.base_job_id)}
-            />
           )}
         </div>
       );

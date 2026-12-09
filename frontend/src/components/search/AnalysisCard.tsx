@@ -143,66 +143,6 @@ export function PoolEntryRow({
   );
 }
 
-/** 运行中的筛选卡片（SSE tool 事件推来就显示，不可勾选）。 */
-export function FilterCardView({
-  card,
-  onOpenPaper,
-}: {
-  card: DiscoveryFilterCard;
-  onOpenPaper: (entry: DiscoveryPoolEntry) => void;
-}) {
-  const [viewScope, setViewScope] = useState<"current" | "all" | null>(null);
-  const other = otherScope(card);
-  const viewingOther = other != null && viewScope != null;
-  const entries = viewingOther ? (other.candidates ?? []) : card.candidates;
-  const scopeLabel = viewingOther
-    ? SCOPE_LABELS[other.scope]
-    : SCOPE_LABELS[card.scope];
-  return (
-    <div className="afcard">
-      <div className="af-head">
-        <span className="plabel">
-          {other ? "筛选结果" : `筛选结果 · 命中 ${card.count} 篇`}
-        </span>
-        <div className="chips">
-          {conditionChips(card.conditions).map((chip) => (
-            <span key={chip} className="chip acc">
-              {chip}
-            </span>
-          ))}
-        </div>
-      </div>
-      {other && (
-        <ScopeSwitch
-          scope={card.scope}
-          count={card.count}
-          other={other}
-          viewScope={viewScope}
-          onViewScope={setViewScope}
-        />
-      )}
-      {entries.length === 0 ? (
-        <p className="af-empty">
-          {scopeLabel}范围没有命中
-          {other && other.count > 0 && !viewingOther
-            ? `；${SCOPE_LABELS[other.scope]}中命中 ${other.count} 篇`
-            : ""}
-        </p>
-      ) : (
-        <div className="results">
-          {entries.map((entry) => (
-            <PoolEntryRow
-              key={entry.n}
-              entry={entry}
-              onOpen={() => onOpenPaper(entry)}
-            />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
 /** 完成的分析卡片：回答 → 提到的论文（主列表，每轮都有）→ 另命中的折叠 → 导入栏。
  * 主列表可折叠：搜索轮默认展开，追问轮默认收起（defaultListOpen）。 */
 export function AnalysisCard({
