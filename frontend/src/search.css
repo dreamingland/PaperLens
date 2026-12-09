@@ -1482,6 +1482,14 @@ select.sel:focus {
   opacity: 0.6;
 }
 
+/* 追问模式下检索深度（快速/均衡/深入）不可选：浅灰显式禁用态 */
+.composer .sel:disabled {
+  color: var(--faint);
+  background: var(--surface-3);
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+
 .composer-bar {
   display: flex;
   align-items: center;
@@ -2041,6 +2049,30 @@ select.sel:focus {
 
 .af-toggle:hover {
   color: var(--accent);
+}
+
+/* 两个可折叠列表头（搜索轮检索结果卡 / 分析卡提到的论文卡）借 proc-head 模式：
+   14px 文字 + 右侧旋转箭头 + hover 反馈。提到的论文卡自带 .proc 类，箭头旋转
+   与 hover 走 .proc 的既有规则；检索结果卡只挂 .results，这里补齐等价行为。 */
+.results > .proc-head {
+  padding: 10px 14px;
+}
+
+.results.open > .proc-head {
+  border-bottom: 1px solid var(--line);
+}
+
+.results.open .proc-head .chev {
+  transform: rotate(180deg);
+}
+
+.results > .proc-head:hover {
+  background: var(--surface-3);
+}
+
+/* 论文行列表（检索结果卡 / 提到的论文卡）末行不画分隔线，避免与卡边框叠线 */
+.results > .row:last-child {
+  border-bottom: 0;
 }
 
 .af-scope {

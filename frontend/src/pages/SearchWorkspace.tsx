@@ -220,6 +220,10 @@ export function SearchWorkspace() {
   const [liveJobs, setLiveJobs] = useState<Record<string, JobProgress>>({});
   const [jobErrors, setJobErrors] = useState<Record<string, string>>({});
   const [procOpen, setProcOpen] = useState<Record<string, boolean>>({});
+  // 搜索轮结果大列表的折叠态（默认展开；追问轮的 AnalysisCard 列表在组件内自管）
+  const [resultsListOpen, setResultsListOpen] = useState<
+    Record<string, boolean>
+  >({});
 
   // 分析任务的流式状态（按 job_id 键）：文字增量、筛选卡片、阶段文案
   const [streamText, setStreamText] = useState<Record<string, string>>({});
@@ -1088,8 +1092,25 @@ export function SearchWorkspace() {
       );
     }
 
+    const listOpen = resultsListOpen[jobId] ?? true;
+
     return (
-      <div className="results">
+      <div className={`results${listOpen ? " open" : ""}`}>
+        <button
+          type="button"
+          className="proc-head"
+          onClick={() =>
+            setResultsListOpen((previous) => ({
+              ...previous,
+              [jobId]: !listOpen,
+            }))
+          }
+        >
+          <span className="sum">检索结果 · {total} 篇</span>
+          <DownOutlined className="chev" />
+        </button>
+        {listOpen && (
+        <>
         <div className="rbar">
           <label>
             <select
@@ -1334,6 +1355,8 @@ export function SearchWorkspace() {
             </p>
           </div>
         )}
+        </>
+        )}
       </div>
     );
   }
@@ -1399,6 +1422,7 @@ export function SearchWorkspace() {
         result={result}
         importing={poolImporting}
         importedNs={poolImported[result.pool_job_id] || []}
+        defaultListOpen={false} // 追问轮的论文列表默认收起，点击标题展开
         onImport={(entries, relevance) =>
           void importPoolEntries(result.pool_job_id, entries, relevance)
         }

@@ -1,4 +1,4 @@
-import { CheckOutlined } from "@ant-design/icons";
+import { CheckOutlined, DownOutlined } from "@ant-design/icons";
 import { useMemo, useState } from "react";
 import { SOURCE_LABELS } from "../../lib/discoveryView";
 import { MarkdownArticle } from "../MarkdownArticle";
@@ -203,23 +203,27 @@ export function FilterCardView({
   );
 }
 
-/** 完成的分析卡片：回答 → 提到的论文（主列表，每轮都有）→ 另命中的折叠 → 导入栏。 */
+/** 完成的分析卡片：回答 → 提到的论文（主列表，每轮都有）→ 另命中的折叠 → 导入栏。
+ * 主列表可折叠：搜索轮默认展开，追问轮默认收起（defaultListOpen）。 */
 export function AnalysisCard({
   result,
   importing,
   importedNs,
   onImport,
   onOpenPaper,
+  defaultListOpen = true,
 }: {
   result: DiscoveryAnalysisResult;
   importing: boolean;
   importedNs: number[];
   onImport: (entries: DiscoveryPoolEntry[], relevance: Relevance) => void;
   onOpenPaper: (entry: DiscoveryPoolEntry) => void;
+  defaultListOpen?: boolean;
 }) {
   const filter = result.filter;
   const [viewScope, setViewScope] = useState<"current" | "all" | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [listOpen, setListOpen] = useState(defaultListOpen);
   const [relevance, setRelevance] = useState<Relevance>("core");
   // 列表默认不选中，由用户自己勾选
   const [selected, setSelected] = useState<number[]>([]);
@@ -313,10 +317,19 @@ export function AnalysisCard({
       </div>
 
       {result.cited_papers.length > 0 && (
-        <div className="acited">
-          <p className="plabel">提到的论文 · 引用 {result.cited_papers.length} 篇</p>
-          <div className="results">
-            {result.cited_papers.map((entry) => (
+        <div className={`acited results${listOpen ? " open" : ""}`}>
+          <button
+            type="button"
+            className="proc-head"
+            onClick={() => setListOpen((value) => !value)}
+          >
+            <span className="sum">
+              提到的论文 · 引用 {result.cited_papers.length} 篇
+            </span>
+            <DownOutlined className="chev" />
+          </button>
+          {listOpen &&
+            result.cited_papers.map((entry) => (
               <PoolEntryRow
                 key={entry.n}
                 entry={entry}
@@ -326,7 +339,6 @@ export function AnalysisCard({
                 onOpen={() => onOpenPaper(entry)}
               />
             ))}
-          </div>
         </div>
       )}
 
@@ -381,7 +393,8 @@ export function AnalysisCard({
         </div>
       )}
 
-      {entryByN.size > 0 && importBar}
+      {/* 主列表与另命中都没展开时没有可勾选的行，导入栏一并收起 */}
+      {entryByN.size > 0 && (listOpen || expanded) && importBar}
     </div>
   );
 }
