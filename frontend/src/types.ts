@@ -288,6 +288,14 @@ export interface HealthResponse {
         configured: boolean;
       }
     >;
+    /** 任务 → 槽位路由（只读展示；slot/model 为 null 表示槽位未配置、功能关闭）。 */
+    tasks?: {
+      task: string;
+      purpose: string;
+      slot: string | null;
+      model: string | null;
+      enabled: boolean;
+    }[];
   };
 }
 
@@ -492,6 +500,7 @@ export interface DiscoveryFilterConditions {
   citations_min?: number;
   sources?: string[];
   has_pdf?: boolean;
+  keywords?: string[];
   sort?: string;
   top?: number;
 }

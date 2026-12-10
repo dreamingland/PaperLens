@@ -45,7 +45,7 @@ POOL_ABSTRACT_CHARS = 600  # 工具结果里附带的摘要长度（最多 20 �
 
 SYSTEM_PROMPT = (
     "你是文献分析助手。只依据给出的论文列表回答，引用论文时写 [编号]。\n"
-    "凡是涉及明确条件（CCF 等级、年份、会议/期刊、作者、引用数、来源、是否有 PDF）"
+    "凡是涉及明确条件（CCF 等级、年份、会议/期刊、作者、引用数、来源、是否有 PDF、标题/摘要关键词）"
     "的筛选或列举，必须调用 filter_papers 工具，由工具精确筛选，不要自己从列表里挑选；"
     "筛选后基于工具返回的结果作答。"
     "『有哪些相关论文』『涉及哪些技术』这类没有明确条件的语义分析，"
@@ -76,6 +76,8 @@ FILTER_PARAMETERS: dict[str, Any] = {
         "citations_min": {"type": "integer", "description": "最低引用数"},
         "sources": {"type": "array", "items": {"type": "string"}, "description": "来源，如 arxiv、dblp、openalex"},
         "has_pdf": {"type": "boolean", "description": "是否有 PDF"},
+        "keywords": {"type": "array", "items": {"type": "string"},
+                     "description": "标题或摘要关键词，任一命中即匹配；无摘要的条目仅按标题"},
         "scope": {"type": "string", "enum": ["current", "all"],
                   "description": "current=上一轮讨论的那批论文；all=本次检索得到的全部论文。"
                                  "用户说「其中」「这些」时用 current"},
@@ -249,7 +251,7 @@ def _venues_present(entries: list[dict[str, Any]]) -> list[str]:
 # 条件字段（scope/sort/top 之外）：整份都是空值时，说明模型只是照默认值把参数
 # 填满，并没有要筛选——has_pdf 的 false 只有这时才不当作「没有 PDF」。
 CONDITION_KEYS = ("ccf", "year_from", "year_to", "venue", "author",
-                  "citations_min", "sources", "has_pdf")
+                  "citations_min", "sources", "has_pdf", "keywords")
 
 # 「不限制来源」的占位词：模型想说「不限来源」时可能写出 all/全部，它们不是真实来源值。
 _SOURCE_ANY = {"all", "any", "*", "全部", "所有", "不限", "任意", "全部来源", "所有来源"}
@@ -284,6 +286,19 @@ def _clean_conditions(args: dict[str, Any]) -> dict[str, Any]:
             cleaned = [item for item in cleaned if item.casefold() not in _SOURCE_ANY]
         if cleaned:
             conditions[key] = cleaned
+    keywords = args.get("keywords")
+    if isinstance(keywords, str):
+        keywords = [keywords]
+    cleaned_keywords: list[str] = []
+    seen_keywords: set[str] = set()
+    for item in keywords or []:
+        word = str(item).strip()
+        folded = word.casefold()
+        if word and folded not in seen_keywords:
+            seen_keywords.add(folded)
+            cleaned_keywords.append(word)
+    if cleaned_keywords:
+        conditions["keywords"] = cleaned_keywords
     author = str(args.get("author") or "").strip()
     if author:
         conditions["author"] = author
@@ -336,6 +351,17 @@ def _apply_conditions(
         matched = [
             entry for entry in matched
             if needle in " ".join(entry.get("authors") or []).casefold()
+        ]
+    if "keywords" in conditions:
+        # 任一关键词命中标题或摘要即匹配（OR）；大小写不敏感子串，
+        # 无摘要的条目自然只参与标题匹配。
+        needles = [word.casefold() for word in conditions["keywords"]]
+        matched = [
+            entry for entry in matched
+            if any(
+                needle in f"{entry.get('title') or ''} {entry.get('abstract') or ''}".casefold()
+                for needle in needles
+            )
         ]
     if "citations_min" in conditions:
         matched = [

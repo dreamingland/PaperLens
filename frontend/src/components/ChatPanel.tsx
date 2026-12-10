@@ -337,15 +337,31 @@ export function ChatPanel({ paper }: { paper: Paper }) {
           onChange={(event) => setInput(event.target.value)}
           placeholder={
             paper.has_pdf
-              ? "就论文内容提问，Enter 发送，Shift+Enter 换行"
+              ? "就论文内容提问，Enter 发送，Shift/Ctrl+Enter 换行"
               : "请先导入 PDF"
           }
           autoSize={{ minRows: 2, maxRows: 5 }}
           disabled={!paper.has_pdf || streaming}
           onPressEnter={(event) => {
-            if (!event.shiftKey) {
+            // 中文输入法选词确认的 Enter 不算发送
+            if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+            if (!event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+              // Enter 提交；Shift+Enter 换行走 textarea 原生行为
               event.preventDefault();
               void send();
+              return;
+            }
+            if (event.ctrlKey || event.metaKey) {
+              // Ctrl/Cmd+Enter 也换行：手动补换行符
+              event.preventDefault();
+              const ta = event.currentTarget;
+              const start = ta.selectionStart ?? input.length;
+              const end = ta.selectionEnd ?? start;
+              setInput(`${input.slice(0, start)}\n${input.slice(end)}`);
+              requestAnimationFrame(() => {
+                ta.selectionStart = start + 1;
+                ta.selectionEnd = start + 1;
+              });
             }
           }}
         />

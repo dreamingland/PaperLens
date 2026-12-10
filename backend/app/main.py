@@ -24,6 +24,7 @@ from app.api import (
 )
 from app.config import ALLOWED_ORIGINS, PROJECT_DIR, load_model_config
 from app.db import db_session, get_db, init_db
+from app.llm.client import resolve_task_models
 from app.services.ccf import refresh_venue_classification
 from app.services.index_refresh import maybe_start_refresh
 from app.services.jobs import mark_interrupted_jobs
@@ -86,6 +87,7 @@ def health(conn: sqlite3.Connection = Depends(get_db)) -> dict:
         "recommended": recommended,
         "models": {
             "configured": models["configured"],
+            "tasks": resolve_task_models(models["models"]),
             "providers": {
                 name: {
                     "display_name": cfg["display_name"],

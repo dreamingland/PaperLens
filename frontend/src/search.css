@@ -156,8 +156,13 @@
   overflow-x: hidden;
 }
 
-/* 会话列表更细的滚动条（实际滚动容器是 .slist，不是 .side-in） */
+/* 会话列表自己滚动（flex:1 + min-height:0 吸收剩余高度）：第一行
+   （Logo/模型/收起）与 DBLP 状态条保持钉住，与文献阅读台的静止头行一致——
+   否则搜索页滚动侧栏时头行会跟着 .side-in 一起滚走，切页后位置对不上。 */
 .slist {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
@@ -256,6 +261,9 @@
 .search-shell .brand-sub {
   color: var(--faint);
   font-size: 10.5px;
+  /* 与 desk.css 的 .desk-shell .brand-sub 保持一致，否则搜索页头部整行
+     比阅读台高 ~2.9px（41.3 vs 38.44），切页时有跳动。 */
+  line-height: 1.3;
   text-transform: none;
   letter-spacing: 0;
   margin-top: 2px;
@@ -2009,21 +2017,11 @@ select.sel:focus {
   color: var(--muted);
 }
 
+/* 另命中折叠：与检索结果卡同构的单层框——边框/圆角/阴影来自 .results，
+   头部（af-toggle + 条件 chips）和论文行都是直接子元素，不再框套框。 */
 .afcard {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 12px 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-
-.afcard .results {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  overflow: hidden;
 }
 
 .af-head {
@@ -2031,6 +2029,11 @@ select.sel:focus {
   align-items: baseline;
   gap: 10px;
   flex-wrap: wrap;
+  padding: 10px 14px;
+}
+
+.afcard.open > .af-head {
+  border-bottom: 1px solid var(--line);
 }
 
 .af-head .plabel {
@@ -2085,6 +2088,7 @@ select.sel:focus {
   align-self: flex-start;
   display: inline-flex;
   gap: 2px;
+  margin: 10px 14px 0;
   padding: 3px;
   border-radius: 999px;
   background: var(--surface-3);
@@ -2111,6 +2115,7 @@ select.sel:focus {
 
 .af-empty {
   margin: 0;
+  padding: 6px 14px 12px;
   font-size: 13.5px;
   color: var(--muted);
 }

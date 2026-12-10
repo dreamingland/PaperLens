@@ -26,17 +26,19 @@ function otherScope(card: DiscoveryFilterCard | null): DiscoveryFilterOther | nu
   return card?.other && card.other.count !== card.count ? card.other : null;
 }
 
-/** 范围切换按钮；调用方保证两个范围的命中不同。 */
+/** 范围切换按钮；计数为「另命中」口径（已扣除提到的论文），调用方保证两范围集合不同。 */
 function ScopeSwitch({
   scope,
   count,
-  other,
+  otherScope,
+  otherCount,
   viewScope,
   onViewScope,
 }: {
   scope: "current" | "all";
   count: number;
-  other: DiscoveryFilterOther;
+  otherScope: "current" | "all";
+  otherCount: number;
   viewScope: "current" | "all" | null;
   onViewScope: (scope: "current" | "all" | null) => void;
 }) {
@@ -53,10 +55,10 @@ function ScopeSwitch({
       <button
         type="button"
         className={viewScope != null ? "on" : ""}
-        title={SCOPE_TITLES[other.scope]}
-        onClick={() => onViewScope(other.scope)}
+        title={SCOPE_TITLES[otherScope]}
+        onClick={() => onViewScope(otherScope)}
       >
-        {SCOPE_LABELS[other.scope]} · 命中 {other.count} 篇
+        {SCOPE_LABELS[otherScope]} · 命中 {otherCount} 篇
       </button>
     </div>
   );
@@ -79,6 +81,14 @@ export function conditionChips(c: DiscoveryFilterConditions): string[] {
   }
   for (const venue of c.venue ?? []) chips.push(venue);
   if (c.author) chips.push(`作者含 ${c.author}`);
+  if (c.keywords?.length) {
+    const list = c.keywords;
+    chips.push(
+      list.length <= 3
+        ? `关键词 ${list.join(" / ")}`
+        : `关键词 ${list.slice(0, 3).join(" / ")} 等 ${list.length} 个`,
+    );
+  }
   if (c.citations_min != null) chips.push(`被引 ≥ ${c.citations_min}`);
   for (const source of c.sources ?? []) {
     chips.push(`来源 ${SOURCE_LABELS[source] || source}`);
@@ -177,7 +187,6 @@ export function AnalysisCard({
   }, [filter, result.cited_papers]);
 
   const other = otherScope(filter);
-  const viewingOther = other != null && viewScope != null;
 
   function toggle(n: number, checked: boolean) {
     setSelected((previous) =>
@@ -211,6 +220,17 @@ export function AnalysisCard({
   const extraOther = (other?.candidates ?? []).filter(
     (entry) => !citedNs.has(entry.n),
   );
+  // 切换按钮的计数与折叠列表同口径（扣除提到的论文，避免与上面重复计数）。
+  // 扣除同一批 citedNs 后子集关系不变，两列表等长且互含即同一集合。
+  // other.candidates 后端封顶 100 条，超出时列表不完整，退回原始计数判断。
+  const sameExtra =
+    other != null &&
+    other.count <= 100 &&
+    extraCurrent.length === extraOther.length &&
+    extraOther.every((entry) => extraCurrent.some((cur) => cur.n === entry.n));
+  const switchable = other != null && !sameExtra;
+  const activeViewScope = switchable ? viewScope : null;
+  const viewingOther = activeViewScope != null;
   const extraEntries = viewingOther ? extraOther : extraCurrent;
   const showCollapse =
     filter != null && (extraCurrent.length > 0 || extraOther.length > 0);
@@ -283,7 +303,8 @@ export function AnalysisCard({
       )}
 
       {filter && showCollapse && (
-        <div className="afcard">
+        /* 单层框：与检索结果卡同构（.results 提供边框，头部/行都是直接子元素） */
+        <div className={`afcard results${expanded ? " open" : ""}`}>
           <div className="af-head">
             <button
               type="button"
@@ -303,30 +324,29 @@ export function AnalysisCard({
           </div>
           {expanded && (
             <>
-              {other && (
+              {switchable && other && (
                 <ScopeSwitch
                   scope={filter.scope}
-                  count={filter.count}
-                  other={other}
-                  viewScope={viewScope}
+                  count={extraCurrent.length}
+                  otherScope={other.scope}
+                  otherCount={extraOther.length}
+                  viewScope={activeViewScope}
                   onViewScope={setViewScope}
                 />
               )}
               {extraEntries.length === 0 ? (
                 <p className="af-empty">该范围下没有额外的论文</p>
               ) : (
-                <div className="results">
-                  {extraEntries.map((entry) => (
-                    <PoolEntryRow
-                      key={entry.n}
-                      entry={entry}
-                      checked={selected.includes(entry.n)}
-                      imported={importedNs.includes(entry.n)}
-                      onCheck={(checked) => toggle(entry.n, checked)}
-                      onOpen={() => onOpenPaper(entry)}
-                    />
-                  ))}
-                </div>
+                extraEntries.map((entry) => (
+                  <PoolEntryRow
+                    key={entry.n}
+                    entry={entry}
+                    checked={selected.includes(entry.n)}
+                    imported={importedNs.includes(entry.n)}
+                    onCheck={(checked) => toggle(entry.n, checked)}
+                    onOpen={() => onOpenPaper(entry)}
+                  />
+                ))
               )}
             </>
           )}

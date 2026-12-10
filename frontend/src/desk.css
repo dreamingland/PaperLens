@@ -108,14 +108,41 @@
   margin-top: 2px;
 }
 
-/* ---------- 侧栏导航 / 状态 ---------- */
+/* ---------- 侧栏导航 ---------- */
 
-.desk-side .side-label {
-  padding: 0 10px 2px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--faint);
+/* 领域导航 + 「状态」统计一起滚动（与搜索页 .slist 同模式）：头行、工作区切换
+   与底部脚注钉住，侧栏不再整体滚——窗口矮时头行也不会被滚走。
+   margin/padding 的 ±6px 与 .slist（search.css 367）一致：滚动条贴到侧栏内缘，
+   内容对齐不变，两页滚动条位置相同。 */
+.dscroll {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -6px;
+  padding: 0 6px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+
+.dscroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.dscroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.dscroll::-webkit-scrollbar-thumb {
+  background: var(--line);
+  border-radius: 999px;
+}
+
+.dscroll::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
 }
 
 .dnav {
@@ -153,20 +180,6 @@
 .dnav .cnt {
   color: var(--faint);
   font-size: 12px;
-  font-variant-numeric: tabular-nums;
-}
-
-.dstat {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 3px 10px;
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.dstat b {
-  color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
 

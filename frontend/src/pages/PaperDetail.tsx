@@ -398,7 +398,7 @@ export function PaperDetail() {
                       onClick={() =>
                         navigate("/search", {
                           state: {
-                            prefill: `从《${paper.title}》的参考文献中找 2023 年以来与它主题相关的论文`,
+                            prefill: `从《${paper.title}》的参考文献中找与它主题相关的论文`,
                           },
                         })
                       }

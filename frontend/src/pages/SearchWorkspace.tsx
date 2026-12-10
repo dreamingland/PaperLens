@@ -13,7 +13,6 @@ import {
   InfoCircleOutlined,
   LikeOutlined,
   LinkOutlined,
-  MenuFoldOutlined,
   MenuOutlined,
   MenuUnfoldOutlined,
   MoreOutlined,
@@ -59,6 +58,7 @@ import {
 import { WorkspaceSwitch } from "../components/search/WorkspaceSwitch";
 import { AnalysisCard } from "../components/search/AnalysisCard";
 import { MarkdownArticle } from "../components/MarkdownArticle";
+import { SideHead } from "../components/SideHead";
 import type {
   DiscoveryAnalysisResult,
   DiscoveryCandidate,
@@ -670,20 +670,25 @@ export function SearchWorkspace() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 首次进入：恢复上次会话
+  // 首次进入：恢复上次会话；带预填（论文详情「查找相关文献」）时改为开新对话
   useEffect(() => {
+    const state = location.state as { prefill?: string } | null;
+    if (state?.prefill) return;
     const initial = activeIdRef.current;
     if (initial) void openSession(initial, { force: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 从论文详情页「查找相关文献」带来的预填
+  // 从论文详情页「查找相关文献」带来的预填：落在一个新对话里。
+  // ref 守卫：StrictMode 开发模式会双跑挂载 effect，不挡会创建两个会话。
+  const prefillAppliedRef = useRef(false);
   useEffect(() => {
     const state = location.state as { prefill?: string } | null;
-    if (state?.prefill) {
-      setInput(state.prefill);
-      navigate(location.pathname, { replace: true, state: null });
-    }
+    if (!state?.prefill || prefillAppliedRef.current) return;
+    prefillAppliedRef.current = true;
+    const text = state.prefill;
+    navigate(location.pathname, { replace: true, state: null });
+    void newChat(text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -771,7 +776,7 @@ export function SearchWorkspace() {
     }
   }
 
-  async function newChat() {
+  async function newChat(initialInput = "") {
     try {
       const created = await api.createDiscoverySession();
       await refreshSessions();
@@ -779,10 +784,11 @@ export function SearchWorkspace() {
       saveLocal(LS_ACTIVE, created.id);
       setDetail({ session: created, messages: [] });
       setDetailError(null);
-      setInput("");
+      setInput(initialInput);
       setSideOpen(false);
     } catch (err) {
       pushToast(errorMessage(err));
+      setInput(initialInput);
     }
   }
 
@@ -1755,15 +1761,35 @@ export function SearchWorkspace() {
           autosizeTa(event.currentTarget);
         }}
         onKeyDown={(event) => {
-          if (event.key === "Enter" && event.ctrlKey) {
+          if (event.key !== "Enter") return;
+          // 中文输入法选词确认的 Enter 不算发送
+          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+          if (event.ctrlKey || event.metaKey) {
+            // Ctrl/Cmd+Enter 也换行：浏览器默认不插换行符，手动补一个
+            event.preventDefault();
+            const ta = event.currentTarget;
+            const start = ta.selectionStart ?? input.length;
+            const end = ta.selectionEnd ?? start;
+            setInput(`${input.slice(0, start)}\n${input.slice(end)}`);
+            requestAnimationFrame(() => {
+              if (taRef.current) {
+                taRef.current.selectionStart = start + 1;
+                taRef.current.selectionEnd = start + 1;
+                autosizeTa(taRef.current);
+              }
+            });
+            return;
+          }
+          if (!event.shiftKey) {
+            // Enter 提交；Shift+Enter 换行走 textarea 原生行为
             event.preventDefault();
             void send();
           }
         }}
         placeholder={
           searchIntent
-            ? "描述检索需求，如：从 ICSE 2025 找异常检测相关论文（Ctrl+Enter 发送，Enter 换行）"
-            : "针对本次结果追问，如：只看 2024 年的、哪些用了大模型（Ctrl+Enter 发送，Enter 换行）"
+            ? "描述检索需求，如：从 ICSE 2025 找异常检测相关论文（Enter 发送，Shift/Ctrl+Enter 换行）"
+            : "针对本次结果追问，如：只看 2024 年的、哪些用了大模型（Enter 发送，Shift/Ctrl+Enter 换行）"
         }
         disabled={anyRunning || sending}
       />
@@ -1844,7 +1870,7 @@ export function SearchWorkspace() {
           ))}
         </div>
         <div className="cfoot">
-          Ctrl+Enter 发送 · Enter 换行 · 检索在后台运行，切换工作台不会中断
+          Enter 发送 · Shift/Ctrl+Enter 换行 · 检索在后台运行，切换工作台不会中断
         </div>
       </div>
     );
@@ -1890,32 +1916,16 @@ export function SearchWorkspace() {
           </>
         ) : (
           <>
-            <div className="side-head">
-              <Link
-                to="/"
-                className="brand"
-                onClick={() => setSideOpen(false)}
-              >
-                <span className="brand-mark">P</span>
-                <span className="brand-txt">
-                  <span className="brand-name">PaperLens</span>
-                  <span className="brand-sub">论文搜索</span>
-                </span>
-              </Link>
-              <span className="spacer" />
-              <button
-                type="button"
-                className="icon-btn"
-                aria-label="收起会话列表"
-                title="收起会话列表"
-                onClick={() => {
-                  setCollapsed(true);
-                  saveLocal(LS_COLLAPSED, "1");
-                }}
-              >
-                <MenuFoldOutlined />
-              </button>
-            </div>
+            <SideHead
+              subtitle="论文搜索"
+              brandTitle="返回首页"
+              collapseTitle="收起会话列表"
+              onBrandClick={() => setSideOpen(false)}
+              onCollapse={() => {
+                setCollapsed(true);
+                saveLocal(LS_COLLAPSED, "1");
+              }}
+            />
 
             <WorkspaceSwitch />
 

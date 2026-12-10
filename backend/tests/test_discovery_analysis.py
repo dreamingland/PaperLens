@@ -256,6 +256,62 @@ class TestFilterTool:
         _, matched = da.execute_filter({"sources": ["DBLP"]}, _entries(), 4, [])
         assert matched == []  # 条目都是 openalex
 
+    def test_keywords_or_semantics(self):
+        """任一关键词命中标题或摘要即匹配（OR），大小写不敏感子串。"""
+        entries = [
+            _entry(1, "Threshold Encryption for Consortium Chains"),
+            _entry(2, "Committee Reconfiguration", abstract="uses threshold signatures for access"),
+            _entry(3, "Unrelated Blockchain Paper"),
+        ]
+        payload, matched = da.execute_filter(
+            {"keywords": ["Threshold Encryption", "committee"]}, entries, 3, []
+        )
+        # 1 号标题命中 threshold encryption，2 号摘要命中 threshold（非全词也按子串）
+        assert [entry["n"] for entry in matched] == [1, 2]
+        assert payload["conditions"]["keywords"] == ["Threshold Encryption", "committee"]
+        assert "note" not in payload
+        # 大小写变体去重：保留首次出现的写法
+        payload, matched = da.execute_filter(
+            {"keywords": ["THRESHOLD", "threshold"]}, entries, 3, []
+        )
+        assert payload["conditions"]["keywords"] == ["THRESHOLD"]
+        assert [entry["n"] for entry in matched] == [1, 2]
+
+    def test_keywords_compose_with_structured_conditions(self):
+        entries = [
+            _entry(1, "Alpha Agent Paper", year=2025, score=90),
+            _entry(2, "Agent Fuzzing Study", ccf_rank="B", year=2023),
+        ]
+        # 关键词 AND ccf AND 年份：一条调用组合
+        _, matched = da.execute_filter(
+            {"keywords": ["agent"], "ccf": ["A"], "year_from": 2024}, entries, 2, []
+        )
+        assert [entry["n"] for entry in matched] == [1]
+
+    def test_keywords_matching_all_is_noop(self):
+        entries = [_entry(1, "Agent Paper One"), _entry(2, "Agent Paper Two")]
+        payload, matched = da.execute_filter({"keywords": ["paper"]}, entries, 2, [])
+        assert [entry["n"] for entry in matched] == [1, 2]
+        assert payload["note"] == da.NO_FILTER_NOTE
+
+    def test_keywords_without_abstract_and_string_form(self):
+        entries = [
+            _entry(1, "Threshold Signing Revisited", abstract=None),
+            _entry(2, "Other Work", abstract="mentions threshold signing too"),
+            _entry(3, "Nothing Here", abstract=None),
+        ]
+        # 字符串形式归一成单元素列表；无摘要的条目仅按标题
+        payload, matched = da.execute_filter(
+            {"keywords": "threshold signing"}, entries, 3, []
+        )
+        assert payload["conditions"]["keywords"] == ["threshold signing"]
+        assert [entry["n"] for entry in matched] == [1, 2]
+        # 空白关键词不算真实条件：不出卡片
+        payload, matched = da.execute_filter({"keywords": ["", "  "]}, entries, 3, [])
+        assert "keywords" not in payload["conditions"]
+        assert payload["note"] == da.NO_FILTER_NOTE
+        assert [entry["n"] for entry in matched] == [1, 2, 3]
+
     def test_sort_year_top(self):
         _, matched = da.execute_filter({"sort": "year", "top": 2}, _entries(), 4, [])
         assert [entry["n"] for entry in matched] == [1, 3]  # 2025 两条，稳定序
@@ -278,7 +334,7 @@ class TestFilterTool:
     def test_all_default_arguments_mean_no_conditions(self):
         """模型照默认值把整份参数填满 = 没给条件（真实会话里的调用形态）。"""
         args = {"sources": [], "ccf": [], "venue": [], "author": "", "year_from": 0,
-                "year_to": 0, "citations_min": 0, "has_pdf": False,
+                "year_to": 0, "citations_min": 0, "has_pdf": False, "keywords": [],
                 "scope": "all", "sort": "relevance", "top": 0}
         payload, matched = da.execute_filter(args, _entries(), 4, [])
         assert payload["conditions"] == {"sort": "relevance"}
@@ -331,11 +387,12 @@ class TestFilterTool:
         assert set(payload["abstracts"]) == {"3"}
 
     def test_unknown_fields_ignored(self):
+        # keywords 已是真实支持的字段；未知字段的例子换用 injected_field
         payload, matched = da.execute_filter(
-            {"ccf": ["A", "其它"], "keywords": ["注入的字段"], "score_min": 1}, _entries(), 4, []
+            {"ccf": ["A", "其它"], "injected_field": ["注入的字段"], "score_min": 1}, _entries(), 4, []
         )
         assert [entry["n"] for entry in matched] == [1, 3]
-        assert "keywords" not in payload["conditions"]
+        assert "injected_field" not in payload["conditions"]
 
 
 # ---------------------------------------------------------------------------

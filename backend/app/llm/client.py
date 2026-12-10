@@ -10,11 +10,53 @@ from typing import Any, AsyncIterator
 
 from openai import AsyncOpenAI, OpenAI
 
+from app import config
 from app.config import load_model_config
 
 # Task keys in api_models.json (roles, not model/vendor names).
 TEXT_PROVIDER = "main"
 VISION_PROVIDER = "vision"
+
+# 任务 → 槽位路由，仅供 /api/health 的 models.tasks 只读展示（§模型设置弹窗）。
+# slot 取值：None = sync_chat/stream_chat 的默认 provider（TEXT_PROVIDER）；
+# "config:NAME" = 取 app.config 里同名常量（BUCKET_PROVIDER 默认空串，即预分桶
+# 关闭）；其它字符串 = api_models.json 的任务键（如 "vision"）。
+# 改任何 provider 路由时同步此表，展示才不会说谎。
+LLM_TASK_ROUTES: list[tuple[str, str, str | None]] = [
+    ("检索规划", "discovery_plan", None),
+    ("智能排序 Selector", "discovery_rerank", None),
+    ("会话内追问分析", "discovery_analysis", None),
+    ("阅读台对话", "chat", None),
+    ("参考文献解析", "discovery_reference_parse", None),
+    ("导读撰写 · 章节摘要", "guide_compose / section_digest", None),
+    ("爬虫子查询 · 追问补漏", "discovery_crawler / discovery_followup", "config:CRAWLER_PROVIDER"),
+    ("图表识别", "figure_vision", "vision"),
+    ("预分桶", "discovery_bucket", "config:BUCKET_PROVIDER"),
+]
+
+
+def resolve_task_models(models: dict[str, Any]) -> list[dict[str, Any]]:
+    """把 LLM_TASK_ROUTES 解析成展示行；模型名来自活配置，绝不包含 api_key。"""
+    rows: list[dict[str, Any]] = []
+    for task, purpose, slot_spec in LLM_TASK_ROUTES:
+        if slot_spec is None:
+            slot: str | None = TEXT_PROVIDER
+        elif slot_spec.startswith("config:"):
+            slot = str(getattr(config, slot_spec.split(":", 1)[1], "") or "") or None
+        else:
+            slot = slot_spec
+        if not slot:
+            rows.append(
+                {"task": task, "purpose": purpose, "slot": None,
+                 "model": None, "enabled": False}
+            )
+            continue
+        cfg = models.get(slot) or {}
+        rows.append(
+            {"task": task, "purpose": purpose, "slot": slot,
+             "model": cfg.get("model"), "enabled": bool(cfg.get("configured"))}
+        )
+    return rows
 
 
 class LLMError(RuntimeError):
