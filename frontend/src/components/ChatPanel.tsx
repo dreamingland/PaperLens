@@ -2,6 +2,7 @@ import {
   ClearOutlined,
   RobotOutlined,
   SendOutlined,
+  SwapOutlined,
   UserOutlined,
 } from "@ant-design/icons";
 import {
@@ -12,6 +13,7 @@ import {
   Popconfirm,
   Spin,
   Tag,
+  Tooltip,
 } from "antd";
 import { useEffect, useRef, useState } from "react";
 import { api, errorMessage } from "../api/client";
@@ -42,7 +44,17 @@ function makeTempMessage(
   };
 }
 
-export function ChatPanel({ paper }: { paper: Paper }) {
+export function ChatPanel({
+  paper,
+  swapped = false,
+  onToggleSwap,
+}: {
+  paper: Paper;
+  /** 问答面板是否已被交换到导读宽位（控制 Tooltip 文案） */
+  swapped?: boolean;
+  /** 提供时才显示 ⇄ 按钮（仅导读页内使用；交换由 GuideWorkspace 的布局状态驱动） */
+  onToggleSwap?: () => void;
+}) {
   const { message: uiMessage } = App.useApp();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -249,6 +261,19 @@ export function ChatPanel({ paper }: { paper: Paper }) {
               disabled={!messages.length || streaming}
             />
           </Popconfirm>
+          {onToggleSwap && (
+            <Tooltip
+              title={swapped ? "问答面板移到右侧" : "问答面板移到左侧"}
+            >
+              <Button
+                size="small"
+                type="text"
+                icon={<SwapOutlined />}
+                onClick={onToggleSwap}
+                aria-label={swapped ? "问答面板移到右侧" : "问答面板移到左侧"}
+              />
+            </Tooltip>
+          )}
         </div>
       </div>
 

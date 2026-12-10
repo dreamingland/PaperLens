@@ -9,6 +9,7 @@ import {
   FilePdfOutlined,
   LinkOutlined,
   MenuUnfoldOutlined,
+  RestOutlined,
   StarFilled,
 } from "@ant-design/icons";
 import { App } from "antd";
@@ -176,6 +177,34 @@ export function PaperDetail() {
           await api.deletePdf(paper.id);
           message.success("已移除 PDF");
           await load();
+        } catch (err) {
+          message.error(errorMessage(err));
+        }
+      },
+    });
+  }
+
+  function removePaper() {
+    if (!paper) return;
+    modal.confirm({
+      title: "删除这篇文献？",
+      content: (
+        <div>
+          <p>
+            《{paper.title}》将从库里删除，同时清掉它的本地 PDF、导读、图表、笔记与问答记录，不可恢复。
+          </p>
+          <p className="muted">导入记录（来源会话）不受影响。</p>
+        </div>
+      ),
+      width: 480,
+      okText: "删除",
+      okButtonProps: { danger: true },
+      cancelText: "取消",
+      onOk: async () => {
+        try {
+          await api.deletePaper(paper.id);
+          message.success("文献已删除");
+          navigate("/");
         } catch (err) {
           message.error(errorMessage(err));
         }
@@ -404,6 +433,13 @@ export function PaperDetail() {
                       }
                     >
                       <CompassOutlined /> 查找相关文献
+                    </button>
+                    <button
+                      type="button"
+                      className="btn danger"
+                      onClick={removePaper}
+                    >
+                      <RestOutlined /> 删除文献
                     </button>
                   </div>
 

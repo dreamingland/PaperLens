@@ -68,6 +68,11 @@
   border-bottom: 1px solid #f0ece4;
 }
 
+.guide-toolbar .ant-btn {
+  /* 「重新生成」默认 14px，压一小号 */
+  font-size: 13px;
+}
+
 .guide-heading {
   margin: 5px 0 7px;
   font-family: var(--serif);
@@ -368,7 +373,10 @@
   top: 22px;
   display: flex;
   flex-direction: column;
-  height: calc(100vh - 48px);
+  /* 100 = 阅读台顶栏 52 + sticky top 22 + 底部留白 26。原来的 -48 没算顶栏，
+     矮窗口下面板底部会探出滚动区 26px，输入区的发送按钮被裁掉半截
+     （全屏时因 max-height: 900 不触发，所以之前只在矮窗口能看见）。 */
+  height: calc(100vh - 100px);
   min-height: 560px;
   max-height: 900px;
   border: 1px solid var(--line);
@@ -650,6 +658,122 @@
   margin-top: 7px;
   color: var(--faint);
   font-size: 9.5px;
+}
+
+/* ---------- 交换布局（⇄：问答移到导读宽位，问答左宽 · 导读右窄） ---------- */
+/* 字体随所在区域换档：宽位问答限宽居中升字号，窄位导读降一档。
+   ≤1000px 两栏已堆叠，交换无意义——整段包在 min-width 里自动失效。 */
+
+@media (min-width: 1001px) {
+  .guide-workspace.swapped .chat-panel {
+    /* DOM 顺序不变（导读在前），用 order 把问答提到第一列（宽栏） */
+    order: -1;
+  }
+
+  /* 头部/消息列不设限宽：交换态跟随面板铺满（收起左侧栏后也随宽栏拉伸），
+     行宽由气泡的 72ch 兜住 */
+
+  .guide-workspace.swapped .chat-input-area {
+    /* 提问框不占满横向：与气泡列（72ch ≈ 600px 内）视觉对齐 */
+    width: 100%;
+    max-width: 600px;
+    margin-inline: auto;
+  }
+
+  .guide-workspace.swapped .chat-messages {
+    background: transparent;
+    /* 滚到消息区上下边界就停：不把滚动链给整页、带动旁边的导读 */
+    overscroll-behavior: contain;
+  }
+
+  .guide-workspace.swapped .chat-bubble-wrap {
+    max-width: 72ch;
+  }
+
+  .guide-workspace.swapped .chat-bubble {
+    font-size: 13.5px;
+    line-height: 1.85;
+  }
+
+  .guide-workspace.swapped .chat-markdown {
+    font-size: 13.5px;
+    line-height: 1.8;
+  }
+
+  .guide-workspace.swapped .chat-markdown h1,
+  .guide-workspace.swapped .chat-markdown h2,
+  .guide-workspace.swapped .chat-markdown h3 {
+    font-size: 14.5px;
+  }
+
+  .guide-workspace.swapped .chat-citations span {
+    font-size: 11px;
+  }
+
+  .guide-workspace.swapped .chat-input-area .ant-input {
+    font-size: 13px;
+  }
+
+  /* 导读「窄栏档」：13px 正文在 360px 栏约 25 字/行；标题、表格、图距整体降档 */
+  .guide-workspace.swapped .guide-article-card {
+    padding: 18px 16px 26px;
+  }
+
+  .guide-workspace.swapped .guide-toolbar {
+    padding-bottom: 12px;
+  }
+
+  .guide-workspace.swapped .guide-heading {
+    margin: 4px 0 6px;
+    font-size: 17px;
+  }
+
+  .guide-workspace.swapped .guide-toc {
+    margin: 12px 0 6px;
+    padding: 8px 10px;
+  }
+
+  .guide-workspace.swapped .guide-article-card .markdown-article {
+    font-size: 13px;
+    line-height: 1.8;
+  }
+
+  .guide-workspace.swapped .guide-article-card .markdown-article h1 {
+    margin: 4px 0 14px;
+    font-size: 20px;
+  }
+
+  .guide-workspace.swapped .guide-article-card .markdown-article h2 {
+    margin: 22px 0 9px;
+    font-size: 16px;
+  }
+
+  .guide-workspace.swapped .guide-article-card .markdown-article h2::before {
+    width: 20px;
+    margin-bottom: 8px;
+  }
+
+  .guide-workspace.swapped .guide-article-card .markdown-article h3 {
+    margin: 16px 0 7px;
+    font-size: 14px;
+  }
+
+  .guide-workspace.swapped .guide-article-card .markdown-article p {
+    margin: 0 0 9px;
+  }
+
+  .guide-workspace.swapped .guide-article-card .markdown-article table {
+    font-size: 11px;
+  }
+
+  .guide-workspace.swapped .guide-article-card .markdown-article th,
+  .guide-workspace.swapped .guide-article-card .markdown-article td {
+    padding: 6px 8px;
+  }
+
+  .guide-workspace.swapped .guide-article-card .md-figure {
+    margin: 14px 0;
+  }
 }
 
 @media (max-width: 1200px) {

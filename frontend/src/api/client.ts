@@ -138,6 +138,11 @@ export const api = {
       `/api/papers/${encodeURIComponent(paperId)}/pdf`,
       { method: "DELETE" },
     ),
+  deletePaper: (paperId: string) =>
+    request<{ paper_id: string; title: string; removed_dirs: string[] }>(
+      `/api/papers/${encodeURIComponent(paperId)}`,
+      { method: "DELETE" },
+    ),
   startPdfFetch: (paperId: string) =>
     request<GuideJob>(
       `/api/papers/${encodeURIComponent(paperId)}/pdf/fetch`,

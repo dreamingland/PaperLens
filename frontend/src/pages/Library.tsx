@@ -88,7 +88,7 @@ export function Library() {
   const [yearWindow, setYearWindow] = useState<"" | "1" | "3">("");
   const [ccfRank, setCcfRank] = useState<"" | "A" | "B" | "C" | "other">("");
   const [pdfFilter, setPdfFilter] = useState<string>("");
-  const [sort, setSort] = useState("venue");
+  const [sort, setSort] = useState("added");
   const [recommendedOnly, setRecommendedOnly] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -117,7 +117,7 @@ export function Library() {
 
   useEffect(() => {
     let alive = true;
-    Promise.all([api.venues(), api.papers({ page_size: 500, sort: "venue" })])
+    Promise.all([api.venues(), api.papers({ page_size: 500, sort: "added" })])
       .then(([venueList, all]) => {
         if (!alive) return;
         setVenues(venueList);
@@ -331,10 +331,10 @@ export function Library() {
                   aria-label="排序"
                   onChange={(event) => setSort(event.target.value)}
                 >
+                  <option value="added">排序：导入时间</option>
                   <option value="venue">排序：会议 / 推荐</option>
                   <option value="priority">排序：优先级</option>
                   <option value="title">排序：标题</option>
-                  <option value="added">排序：导入时间</option>
                   <option value="relevance">排序：相关度</option>
                 </select>
                 <button

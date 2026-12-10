@@ -18,6 +18,7 @@ from app.services.pdf import (
     PdfTooLargeError,
     TitleMismatchError,
     attach_pdf,
+    delete_paper,
     resolve_pdf_path,
     save_upload_to_temp,
     unbind_pdf,
@@ -357,3 +358,13 @@ def delete_paper_pdf(
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     return {"paper_id": paper_id, "pdf_status": "none"}
+
+
+@router.delete("/{paper_id}")
+def remove_paper(
+    paper_id: str, conn: sqlite3.Connection = Depends(get_db)
+) -> dict[str, Any]:
+    try:
+        return delete_paper(conn, paper_id)
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

@@ -15,7 +15,9 @@ from fastapi import UploadFile
 
 from app.config import (
     DATA_DIR,
+    FIGURES_DIR,
     MAX_PDF_BYTES,
+    NOTE_ASSETS_DIR,
     PAPERS_DIR,
     PDF_TITLE_MATCH_THRESHOLD,
     TMP_DIR,
@@ -319,6 +321,42 @@ def unbind_pdf(conn: sqlite3.Connection, paper_id: str) -> None:
         (now_iso(), paper_id),
     )
     conn.commit()
+
+
+def delete_paper(conn: sqlite3.Connection, paper_id: str) -> dict[str, Any]:
+    """删除文献本体及全部本地衍生数据（PDF/导读/笔记/图表/问答/任务）。
+
+    DB 侧靠外键级联（guides/figures/notes/note_assets/note_revisions/
+    chat_threads→chat_messages/jobs；papers_fts 由 AFTER DELETE 触发器清理）；
+    磁盘侧移除按 paper_id 分目录的 papers/figures/note_assets 三份内容。
+    """
+    paper = _paper_row(conn, paper_id)
+    if paper is None:
+        raise LookupError("文献不存在")
+    # llm_calls 对 papers/jobs 都是无级联外键（NO ACTION）：先把本篇文献及其
+    # 论文级任务（导读/PDF 获取）产生的调用记录解链，保留花费日志、只断关联，
+    # 否则 DELETE papers 连带 jobs 级联时会被 llm_calls 拦下。
+    conn.execute(
+        """
+        UPDATE llm_calls SET paper_id = NULL, job_id = NULL
+        WHERE paper_id = ?
+           OR job_id IN (SELECT id FROM jobs WHERE paper_id = ?)
+        """,
+        (paper_id, paper_id),
+    )
+    conn.execute("DELETE FROM papers WHERE id = ?", (paper_id,))
+    conn.commit()
+    removed: list[str] = []
+    data_root = DATA_DIR.resolve()
+    for root in (PAPERS_DIR, FIGURES_DIR, NOTE_ASSETS_DIR):
+        target = root / paper_id
+        resolved = target.resolve()
+        # paper_id 来自库内主键，这里仍按 resolve_pdf_path 的口径防越界
+        if not resolved.is_relative_to(root.resolve()) or not resolved.exists():
+            continue
+        shutil.rmtree(resolved, ignore_errors=True)
+        removed.append(str(resolved.relative_to(data_root)))
+    return {"paper_id": paper_id, "title": paper["title"], "removed_dirs": removed}
 
 
 def resolve_pdf_path(conn: sqlite3.Connection, paper_id: str) -> tuple[Path, str] | None:

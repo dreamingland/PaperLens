@@ -22,6 +22,18 @@ const STAGE_LABELS: Record<string, string> = {
   done: "完成",
 };
 
+// 导读/问答交换布局：问答面板放到导读的宽位（问答左宽、导读右窄）。
+// 存 localStorage（与 pl.desk.collapsed 同套路），换论文、刷新后保持。
+const LS_GUIDE_CHAT_SIDE = "pl.guide.chatSide";
+
+function readChatLeft(): boolean {
+  try {
+    return window.localStorage.getItem(LS_GUIDE_CHAT_SIDE) === "left";
+  } catch {
+    return false;
+  }
+}
+
 interface Props {
   paper: Paper;
   onPaperUpdated: () => void;
@@ -35,7 +47,20 @@ export function GuideWorkspace({ paper, onPaperUpdated, onRequestPdf }: Props) {
   const [starting, setStarting] = useState(false);
   const [job, setJob] = useState<JobProgress | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [chatLeft, setChatLeft] = useState<boolean>(readChatLeft);
   const sourceRef = useRef<EventSource | null>(null);
+
+  function toggleChatSide() {
+    setChatLeft((value) => {
+      const next = !value;
+      try {
+        window.localStorage.setItem(LS_GUIDE_CHAT_SIDE, next ? "left" : "right");
+      } catch {
+        // 隐私模式 / 存储被禁时忽略
+      }
+      return next;
+    });
+  }
 
   async function loadGuide() {
     setLoadingGuide(true);
@@ -123,7 +148,7 @@ export function GuideWorkspace({ paper, onPaperUpdated, onRequestPdf }: Props) {
   const activeJob = starting || Boolean(job);
 
   return (
-    <div className="guide-workspace">
+    <div className={`guide-workspace${chatLeft ? " swapped" : ""}`}>
       <div className="guide-main">
         {activeJob && (
           <div className="guide-progress-card">
@@ -258,7 +283,7 @@ export function GuideWorkspace({ paper, onPaperUpdated, onRequestPdf }: Props) {
         </Spin>
       </div>
 
-      <ChatPanel paper={paper} />
+      <ChatPanel paper={paper} swapped={chatLeft} onToggleSwap={toggleChatSide} />
     </div>
   );
 }
