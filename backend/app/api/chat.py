@@ -70,6 +70,8 @@ async def chat_stream(paper_id: str, payload: ChatRequest) -> StreamingResponse:
             "model": None,
             "prompt_tokens": 0,
             "completion_tokens": 0,
+            "prompt_cache_hit_tokens": 0,
+            "prompt_cache_miss_tokens": 0,
             "latency_ms": 0,
         }
         try:
@@ -100,6 +102,8 @@ async def chat_stream(paper_id: str, payload: ChatRequest) -> StreamingResponse:
                 prompt_tokens=usage.get("prompt_tokens") or 0,
                 completion_tokens=usage.get("completion_tokens") or 0,
                 latency_ms=usage.get("latency_ms") or 0,
+                prompt_cache_hit_tokens=usage.get("prompt_cache_hit_tokens") or 0,
+                prompt_cache_miss_tokens=usage.get("prompt_cache_miss_tokens") or 0,
             )
             with db_session() as conn:
                 log_llm_response(

@@ -386,6 +386,30 @@
   flex-wrap: wrap;
 }
 
+/* 卡片底部左侧状态图标（单独一行）：全文（本地 PDF）/ 导读 / 读书笔记。
+   有 = 青绿底方块，无 = 浅灰图标；两种状态都显示，便于整页扫视。 */
+.pstat {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pstat .pic {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  display: grid;
+  place-items: center;
+  color: #c8c0b2;
+  font-size: 15px;
+}
+
+.pstat .pic.on {
+  color: var(--accent-dark);
+  background: var(--accent-soft);
+}
+
 .vtag {
   height: 22px;
   padding: 0 8px;

@@ -71,6 +71,22 @@ class LLMResponse:
     prompt_tokens: int
     completion_tokens: int
     latency_ms: int
+    # DeepSeek 上下文缓存的命中/未命中输入 token 数；其它 provider 缺省为 0。
+    prompt_cache_hit_tokens: int = 0
+    prompt_cache_miss_tokens: int = 0
+
+
+def _usage_int(usage: Any, key: str) -> int:
+    """取 usage 上的数值字段。DeepSeek 的缓存字段不在 OpenAI SDK 的 typed 模型
+    上，通常落在 ``model_extra`` 里，两种取法都试；缺失/异常一律按 0。"""
+    value = getattr(usage, key, None)
+    if value is None:
+        extra = getattr(usage, "model_extra", None) or {}
+        value = extra.get(key) if isinstance(extra, dict) else None
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
 
 
 def _provider_config(provider: str) -> dict[str, Any]:
@@ -143,6 +159,8 @@ def sync_chat(
         prompt_tokens=getattr(usage, "prompt_tokens", 0) or 0,
         completion_tokens=getattr(usage, "completion_tokens", 0) or 0,
         latency_ms=latency,
+        prompt_cache_hit_tokens=_usage_int(usage, "prompt_cache_hit_tokens"),
+        prompt_cache_miss_tokens=_usage_int(usage, "prompt_cache_miss_tokens"),
     )
 
 
@@ -205,6 +223,8 @@ async def stream_chat(
             "model": cfg["model"],
             "prompt_tokens": getattr(usage, "prompt_tokens", 0) if usage else 0,
             "completion_tokens": getattr(usage, "completion_tokens", 0) if usage else 0,
+            "prompt_cache_hit_tokens": _usage_int(usage, "prompt_cache_hit_tokens"),
+            "prompt_cache_miss_tokens": _usage_int(usage, "prompt_cache_miss_tokens"),
             "latency_ms": int((time.time() - started) * 1000),
         }
     except Exception as exc:

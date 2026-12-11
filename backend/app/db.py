@@ -55,6 +55,19 @@ def _migrate_jobs_source(conn: sqlite3.Connection) -> None:
         )
 
 
+def _migrate_llm_calls_cache(conn: sqlite3.Connection) -> None:
+    """Idempotently add cache-token columns for DeepSeek context-cache hits.
+
+    Hit/miss input tokens come back in the provider usage object; logging them
+    lets us verify the byte-stable-prefix cache design from our own data.
+    """
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(llm_calls)")}
+    if "prompt_cache_hit_tokens" not in columns:
+        conn.execute("ALTER TABLE llm_calls ADD COLUMN prompt_cache_hit_tokens INTEGER")
+    if "prompt_cache_miss_tokens" not in columns:
+        conn.execute("ALTER TABLE llm_calls ADD COLUMN prompt_cache_miss_tokens INTEGER")
+
+
 def init_db() -> None:
     ensure_dirs()
     conn = connect()
@@ -62,6 +75,7 @@ def init_db() -> None:
         conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
         _migrate_venues(conn)
         _migrate_jobs_source(conn)
+        _migrate_llm_calls_cache(conn)
         conn.commit()
     finally:
         conn.close()

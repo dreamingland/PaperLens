@@ -299,6 +299,46 @@ export interface HealthResponse {
   };
 }
 
+export interface UsageDailyPoint {
+  date: string;
+  hit: number;
+  miss: number;
+}
+
+export interface UsageTaskRow {
+  purpose: string;
+  model: string;
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  hit_tokens: number;
+  miss_tokens: number;
+}
+
+export interface UsageRecentCall {
+  created_at: string;
+  purpose: string;
+  model: string;
+  prompt_tokens: number;
+  completion_tokens: number;
+  hit_tokens: number;
+  miss_tokens: number;
+}
+
+/** GET /api/usage/summary：本地 llm_calls 账本的只读聚合（缓存字段上线后的调用）。 */
+export interface UsageSummary {
+  range: "week" | "all";
+  calls: number;
+  ok_calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  hit_tokens: number;
+  miss_tokens: number;
+  daily: UsageDailyPoint[];
+  tasks: UsageTaskRow[];
+  recent: UsageRecentCall[];
+}
+
 export type DiscoveryMode = "search" | "references";
 
 export interface ReferencePaper {

@@ -23,6 +23,7 @@ import type {
   PdfAnalyzeResponse,
   PdfAttachResponse,
   Relevance,
+  UsageSummary,
   Venue,
 } from "../types";
 
@@ -106,6 +107,8 @@ function queryString(params: PaperQuery): string {
 
 export const api = {
   health: () => request<HealthResponse>("/api/health"),
+  usageSummary: (range: "week" | "all") =>
+    request<UsageSummary>(`/api/usage/summary?range=${range}`),
   venues: () => request<Venue[]>("/api/venues"),
   papers: (params: PaperQuery = {}) =>
     request<PaperListResponse>(`/api/papers${queryString(params)}`),

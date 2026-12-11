@@ -38,8 +38,9 @@ BLOCK_ABSTRACT_CHARS = 600
 BLOCK_ABSTRACT_CHARS_SHORT = 300
 
 # 对话历史：最近几轮全量保留，超出后把最早的几轮折叠成一行摘要（问句、筛选
-# 条件、命中数量）。折叠会破坏前缀缓存，仅超预算时才发生。
-HISTORY_CHAR_BUDGET = 9000  # ≈4k tokens
+# 条件、命中数量）。折叠会破坏前缀缓存，仅超预算时才发生。预算按缓存命中价
+# 设定：回放历史几乎免费，多留历史能少折叠、缓存更稳，也拉长多轮记忆。
+HISTORY_CHAR_BUDGET = 16000  # ≈8k tokens
 
 POOL_ABSTRACT_CHARS = 600  # 工具结果里附带的摘要长度（最多 20 篇池外命中）
 
@@ -1096,6 +1097,8 @@ def _log_usage(job_id: str, usage: dict[str, Any], content: str) -> None:
                 prompt_tokens=int(usage.get("prompt_tokens") or 0),
                 completion_tokens=int(usage.get("completion_tokens") or 0),
                 latency_ms=int(usage.get("latency_ms") or 0),
+                prompt_cache_hit_tokens=int(usage.get("prompt_cache_hit_tokens") or 0),
+                prompt_cache_miss_tokens=int(usage.get("prompt_cache_miss_tokens") or 0),
             ),
             purpose="discovery_analysis",
             job_id=job_id,

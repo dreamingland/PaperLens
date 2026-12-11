@@ -1,11 +1,14 @@
 import {
+  BookOutlined,
   CloudUploadOutlined,
   CompassOutlined,
+  EditOutlined,
+  FilePdfOutlined,
   MenuUnfoldOutlined,
   SearchOutlined,
   StarFilled,
 } from "@ant-design/icons";
-import { App } from "antd";
+import { App, Tooltip } from "antd";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, errorMessage } from "../api/client";
@@ -29,6 +32,39 @@ function CcfBadge({ rank }: { rank: string | null | undefined }) {
   const cls = rank ? rank.toLowerCase() : "none";
   const label = rank ? `CCF ${rank}` : "其它";
   return <span className={`ccf ${cls}`}>{label}</span>;
+}
+
+function PaperStatusIcons({ paper }: { paper: Paper }) {
+  // 卡片状态图标：全文（本地 PDF）/ 导读 / 读书笔记。有 = 青绿底，无 = 浅灰，
+  // 两种状态都显示，扫视整页即可看出哪些缺全文、哪些没有导读或笔记。
+  return (
+    <span className="pstat">
+      <Tooltip title={paper.has_pdf ? "已有全文（本地 PDF）" : "暂无全文，仅元数据"}>
+        <span
+          className={`pic ${paper.has_pdf ? "on" : "off"}`}
+          aria-label={paper.has_pdf ? "已有全文" : "暂无全文"}
+        >
+          <FilePdfOutlined />
+        </span>
+      </Tooltip>
+      <Tooltip title={paper.has_guide ? "已有导读" : "暂无导读"}>
+        <span
+          className={`pic ${paper.has_guide ? "on" : "off"}`}
+          aria-label={paper.has_guide ? "已有导读" : "暂无导读"}
+        >
+          <BookOutlined />
+        </span>
+      </Tooltip>
+      <Tooltip title={paper.has_note ? "已有读书笔记" : "暂无读书笔记"}>
+        <span
+          className={`pic ${paper.has_note ? "on" : "off"}`}
+          aria-label={paper.has_note ? "已有读书笔记" : "暂无读书笔记"}
+        >
+          <EditOutlined />
+        </span>
+      </Tooltip>
+    </span>
+  );
 }
 
 function PaperCardView({
@@ -63,10 +99,9 @@ function PaperCardView({
               {tag}
             </span>
           ))}
-        <span>{paper.has_pdf ? "PDF" : "仅元数据"}</span>
-        {paper.has_note && <span className="st-on">有笔记</span>}
         {paper.is_recommended && <span className="st-on">已推荐</span>}
       </div>
+      <PaperStatusIcons paper={paper} />
     </button>
   );
 }

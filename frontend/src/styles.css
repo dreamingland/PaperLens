@@ -1849,6 +1849,379 @@ a {
   font-size: 13px;
 }
 
+/* ---------- 模型与用量弹窗：页签 + 用量统计 ---------- */
+/* 与「模型设置」同一个弹窗：固定 720×580 画框（高度取模型设置页钉住头后的
+   自然高度），切页签窗口不伸缩；标题与页签行钉住，只有内容区滚动。 */
+.llm-dialog.llm-usage-dialog {
+  width: min(720px, 100%);
+  height: min(84vh, 580px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 0;
+}
+
+/* 内容滚动区：左右负边距顶到弹窗内缘，滚动条贴边；底部留白由自身负责 */
+.lu-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 0 -22px;
+  padding: 0 22px 20px;
+}
+
+.lu-tabrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0 14px;
+}
+
+.lu-tabrow .lu-range {
+  margin-left: auto;
+}
+
+/* 用量统计页 */
+.lu-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.lu-tile {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--surface-alt);
+  padding: 11px 13px 12px;
+  min-width: 0;
+}
+
+.lu-tile.hot {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+
+.lu-tile-label {
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+}
+
+.lu-tile-val {
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 700;
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.lu-tile.hot .lu-tile-val {
+  color: var(--accent-dark);
+}
+
+.lu-tile-cap {
+  font-size: 10.5px;
+  color: var(--faint);
+  margin-top: 2px;
+}
+
+.lu-tile-cap b {
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+
+.lu-card {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  padding: 13px 15px 10px;
+  margin-bottom: 16px;
+}
+
+.lu-cardhead {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.lu-cardtitle {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.lu-cardsub {
+  font-size: 11px;
+  color: var(--faint);
+}
+
+.lu-legend {
+  margin-left: auto;
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.lu-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lu-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2.5px;
+  display: inline-block;
+}
+
+.lu-legend .hit {
+  background: var(--accent);
+}
+
+.lu-legend .miss {
+  background: #ddd5c7;
+}
+
+.lu-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 108px;
+  padding-top: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lu-bar-col {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+  min-width: 0;
+}
+
+.lu-bar-stack {
+  width: min(34px, 78%);
+  display: flex;
+  flex-direction: column;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+}
+
+.lu-bar-miss {
+  background: #ddd5c7;
+}
+
+.lu-bar-hit {
+  background: var(--accent);
+}
+
+.lu-bar-labels {
+  display: flex;
+  gap: 10px;
+  margin-top: 5px;
+}
+
+.lu-bar-labels span {
+  flex: 1;
+  text-align: center;
+  font-size: 10px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.lu-bar-labels span.today {
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+
+.lu-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  margin-bottom: 16px;
+}
+
+.lu-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  min-width: 540px;
+}
+
+.lu-table th {
+  text-align: left;
+  font-size: 10.5px;
+  letter-spacing: 0.09em;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 8px 12px;
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--line);
+  white-space: nowrap;
+}
+
+.lu-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+
+.lu-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.lu-table .num {
+  text-align: right;
+}
+
+.lu-task {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lu-code {
+  display: block;
+  font-size: 10px;
+  color: var(--faint);
+  font-weight: 400;
+  margin-top: 1px;
+}
+
+.lu-modeltag {
+  display: inline-block;
+  font-size: 10px;
+  color: var(--muted);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 0 7px;
+  line-height: 16px;
+  background: var(--surface);
+}
+
+.lu-hitcell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.lu-hitbar {
+  width: 64px;
+  height: 6px;
+  border-radius: 999px;
+  background: #ece6da;
+  overflow: hidden;
+  flex: none;
+}
+
+.lu-hitbar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.lu-hitpct {
+  width: 44px;
+  text-align: right;
+  font-weight: 600;
+  color: var(--accent-dark);
+}
+
+.lu-hitpct.low {
+  color: var(--amber);
+}
+
+.lu-hitpct.none {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.lu-recent {
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  overflow: hidden;
+}
+
+.lu-recent-head {
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 10px 14px;
+  background: var(--surface-alt);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.lu-recent-head span {
+  font-size: 10.5px;
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.lu-recent-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-bottom: 1px solid #f1ece2;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.lu-recent-row:last-child {
+  border-bottom: 0;
+}
+
+.lu-recent-time {
+  color: var(--faint);
+  width: 92px;
+  flex: none;
+  font-size: 11px;
+}
+
+.lu-recent-task {
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lu-recent-tok {
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.lu-recent-pill {
+  flex: none;
+  font-size: 10.5px;
+  border-radius: 999px;
+  padding: 1px 8px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  font-weight: 600;
+}
+
+.lu-recent-pill.low {
+  background: var(--amber-soft, #f6ead7);
+  color: var(--amber);
+}
+
+@media (max-width: 640px) {
+  .lu-tiles {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
 @media (max-width: 520px) {
   .llm-slots {
     grid-template-columns: 1fr;

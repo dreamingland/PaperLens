@@ -34,8 +34,8 @@ export function SideHead({
         <button
           type="button"
           className="icon-btn"
-          title="模型设置"
-          aria-label="模型设置"
+          title="模型与用量"
+          aria-label="模型与用量"
           onClick={() => setSettingsOpen(true)}
         >
           <SettingOutlined />

@@ -161,6 +161,8 @@ CREATE TABLE IF NOT EXISTS llm_calls (
     purpose TEXT NOT NULL,
     prompt_tokens INTEGER,
     completion_tokens INTEGER,
+    prompt_cache_hit_tokens INTEGER,
+    prompt_cache_miss_tokens INTEGER,
     cost_estimate REAL,
     latency_ms INTEGER,
     status TEXT NOT NULL,

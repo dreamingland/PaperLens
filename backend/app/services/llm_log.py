@@ -20,9 +20,10 @@ def log_llm_response(
     conn.execute(
         """
         INSERT INTO llm_calls(id, job_id, paper_id, provider, model, purpose,
-            prompt_tokens, completion_tokens, cost_estimate, latency_ms, status,
+            prompt_tokens, completion_tokens, prompt_cache_hit_tokens,
+            prompt_cache_miss_tokens, cost_estimate, latency_ms, status,
             error, created_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             "llm_" + uuid.uuid4().hex[:12],
@@ -33,6 +34,8 @@ def log_llm_response(
             purpose,
             response.prompt_tokens,
             response.completion_tokens,
+            response.prompt_cache_hit_tokens,
+            response.prompt_cache_miss_tokens,
             None,
             response.latency_ms,
             status,

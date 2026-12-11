@@ -20,6 +20,7 @@ from app.api import (
     pdf_fetch,
     pdf_import,
     papers,
+    usage,
     venues,
 )
 from app.config import ALLOWED_ORIGINS, PROJECT_DIR, load_model_config
@@ -68,6 +69,7 @@ app.include_router(pdf_fetch.router, prefix="/api")
 app.include_router(discovery.router, prefix="/api")
 app.include_router(dblp.router, prefix="/api")
 app.include_router(assets.router, prefix="/api")
+app.include_router(usage.router, prefix="/api")
 
 
 @app.get("/api/health", tags=["system"])
