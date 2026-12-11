@@ -15,6 +15,7 @@ from app.services.jobs import update_job
 from app.services.llm_log import log_llm_response
 from app.services.paper_content import get_paper_content
 from app.services.pdf import resolve_pdf_path
+from app.services.tagging import TAG_BLOCK_RE, parse_tags, valid_tags
 
 PROMPT_VERSION = "guide_v1"
 MAX_GUIDE_INPUT_CHARS = 90000
@@ -228,6 +229,7 @@ def _build_messages(
 - 在方法/实验相关位置插入 [[FIG:F1]] 等占位符；每张图至少配一段"读图"说明，结合图表目录中的读图说明，但不要照抄。
 - 不写研究主线/个人研究关系章节。
 - 保留固定章节；可以根据论文内容增加子节，但不要删除上述一级章节。
+- 文章最后另起一行输出主题标签：<标签>标签1|标签2|标签3</标签>（2–5 个、每个 2–6 个字、中文主题词，概括论文的研究主题/任务/应用场景；不要会议名、年份或整句）。这一行不属于精读正文。
 
 模板：
 {template}
@@ -236,6 +238,22 @@ def _build_messages(
         {"role": "system", "content": GUIDE_SYSTEM_PROMPT},
         {"role": "user", "content": user_prompt},
     ]
+
+
+def extract_guide_tags(markdown: str) -> tuple[str, list[str]]:
+    """从导读正文提取末尾的 <标签>…</标签> 行，返回 (清理后的正文, 标签)。
+
+    标签行不属于精读正文，必须从存库的 Markdown 中剔除；缺行/脏格式时
+    返回空标签（保留导入阶段已有的标签，不覆盖）。
+    """
+    match = TAG_BLOCK_RE.search(markdown)
+    if match is None:
+        return markdown, []
+    tags = parse_tags(match.group(0))
+    if not valid_tags(tags):
+        tags = []
+    cleaned = (markdown[: match.start()] + markdown[match.end() :]).rstrip()
+    return cleaned, tags
 
 
 def run_guide_job(paper_id: str, job_id: str) -> None:
@@ -293,6 +311,7 @@ def run_guide_job(paper_id: str, job_id: str) -> None:
             markdown = response.content.strip()
             if len(markdown) < 300:
                 raise LLMError("模型返回内容为空或过短")
+            markdown, guide_tags = extract_guide_tags(markdown)
 
             markdown = _strip_unwanted_sections(markdown)
             markdown = _replace_figures(markdown, figures, paper_id)
@@ -339,6 +358,17 @@ def run_guide_job(paper_id: str, job_id: str) -> None:
                 ),
             )
             conn.commit()
+            if guide_tags:
+                # 导读读过全文：标签整体覆盖导入阶段的摘要级标签（精度升级）
+                conn.execute(
+                    "UPDATE papers SET tags_json = ?, updated_at = ? WHERE id = ?",
+                    (
+                        json.dumps(guide_tags, ensure_ascii=False),
+                        now_iso(),
+                        paper_id,
+                    ),
+                )
+                conn.commit()
             _update_progress(job_id, "done", 100, "导读生成完成")
             update_job(
                 conn,
@@ -347,7 +377,12 @@ def run_guide_job(paper_id: str, job_id: str) -> None:
                 stage="done",
                 progress=100,
                 message="导读生成完成",
-                result={"guide_id": guide_id, "version": version, "model": response.model},
+                result={
+                    "guide_id": guide_id,
+                    "version": version,
+                    "model": response.model,
+                    "tags": guide_tags,
+                },
                 finished=True,
             )
     except Exception as exc:

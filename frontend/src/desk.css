@@ -451,10 +451,33 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   margin-top: auto;
   font-size: 12px;
   color: var(--faint);
+}
+
+/* 标签只占一行：容器不折行，超宽时标签收缩省略（悬停看全名），
+   「+N」保持完整不被压缩 */
+.pfoot .ptags {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.pfoot .ptags .mini {
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pfoot .ptags .mini.more {
+  flex: none;
 }
 
 .mini {
@@ -469,6 +492,14 @@
   background: var(--accent-soft);
   color: var(--accent-dark);
   font-weight: 600;
+}
+
+/* 标签溢出「+N」：虚线描边弱化，悬停显示完整标签列表（Tooltip） */
+.mini.more {
+  background: var(--surface);
+  border: 1px dashed var(--line-strong);
+  color: var(--faint);
+  cursor: default;
 }
 
 .st-on {

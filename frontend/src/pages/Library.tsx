@@ -74,6 +74,10 @@ function PaperCardView({
   paper: Paper;
   onOpen: (paper: Paper) => void;
 }) {
+  // 标签最多显示 3 个，其余折叠为「+N」（悬停看全部；搜索仍匹配完整标签集）
+  const visibleTags = paper.tags.filter((tag) => tag !== "推荐");
+  const shownTags = visibleTags.slice(0, 3);
+  const hiddenCount = visibleTags.length - shownTags.length;
   return (
     <button
       type="button"
@@ -91,14 +95,19 @@ function PaperCardView({
         {paper.summary_short || paper.core_content || "暂无简介"}
       </p>
       <div className="pfoot">
-        {paper.tags
-          .filter((tag) => tag !== "推荐")
-          .slice(0, 3)
-          .map((tag) => (
-            <span className="mini" key={tag}>
+        {/* 标签只占一行：最多 3 个 + 「+N」，超宽时收缩省略，绝不折行 */}
+        <span className="ptags">
+          {shownTags.map((tag) => (
+            <span className="mini" key={tag} title={tag}>
               {tag}
             </span>
           ))}
+          {hiddenCount > 0 && (
+            <Tooltip title={visibleTags.join("、")}>
+              <span className="mini more">+{hiddenCount}</span>
+            </Tooltip>
+          )}
+        </span>
         {paper.is_recommended && <span className="st-on">已推荐</span>}
       </div>
       <PaperStatusIcons paper={paper} />

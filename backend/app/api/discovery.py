@@ -21,6 +21,7 @@ from app.services import discovery_sessions as sessions_store
 from app.services import jobs as jobs_store
 from app.services.discovery_service import import_candidates
 from app.services.jobs import create_job, start_analysis_job, start_discovery_job
+from app.services.tagging import schedule_tagging
 
 router = APIRouter(prefix="/discovery", tags=["discovery"])
 
@@ -183,9 +184,14 @@ def import_discovery(
     payload: DiscoveryImportRequest, conn: sqlite3.Connection = Depends(get_db)
 ) -> dict[str, Any]:
     items = [item.model_dump() for item in payload.items]
-    return import_candidates(
+    result = import_candidates(
         conn, items, payload.relevance, payload.query, payload.job_id
     )
+    # 新导入的文献异步打标（后台线程，不阻塞导入响应；已有标签的论文跳过）。
+    paper_ids = [paper["id"] for paper in result.get("papers") or []]
+    if paper_ids:
+        schedule_tagging(paper_ids, query=payload.query, search_job_id=payload.job_id)
+    return result
 
 
 @router.post("/feedback")
