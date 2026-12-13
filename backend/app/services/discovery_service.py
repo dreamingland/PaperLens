@@ -180,6 +180,10 @@ class SearchContext:
 
     query: str
     keywords: list[str]
+    # 两桶关键词（2026-12-13）：must 内 AND、any 内 OR，组合为 (must…) AND (any…)。
+    # 旧调用只给 keywords 时按纯 OR（全部视作 any）。
+    keywords_must: list[str] = field(default_factory=list)
+    keywords_any: list[str] = field(default_factory=list)
     venues: list[venue_registry.RegistryVenue] = field(default_factory=list)
     year_from: int | None = None
     year_to: int | None = None
@@ -318,6 +322,97 @@ def _clamp_int(value: Any, low: int, high: int) -> int | None:
     return max(low, min(high, number))
 
 
+# 布尔语法里会破坏查询串的字符（引号/括号/过滤器分隔符）先剥掉再拼表达式。
+_BOOLEAN_UNSAFE_RE = re.compile(r'["()|,&:\n\r\t]+')
+
+
+def _boolean_keyword(word: str) -> str:
+    """Sanitize one keyword for boolean query construction."""
+    return re.sub(r"\s+", " ", _BOOLEAN_UNSAFE_RE.sub(" ", str(word))).strip()
+
+
+def _keyword_buckets(ctx: "SearchContext") -> tuple[list[str], list[str]]:
+    """Effective (must, any) buckets; a context with only ``keywords`` is OR."""
+    must = [keyword for keyword in ctx.keywords_must if keyword]
+    any_terms = [keyword for keyword in ctx.keywords_any if keyword]
+    if not must and not any_terms:
+        any_terms = [keyword for keyword in ctx.keywords if keyword]
+    return must, any_terms
+
+
+def _keyword_terms(must: list[str], any_terms: list[str]) -> list[str]:
+    terms: list[str] = []
+    seen: set[str] = set()
+    for keyword in [*must, *any_terms]:
+        key = keyword.casefold()
+        if key not in seen:
+            seen.add(key)
+            terms.append(keyword)
+    return terms
+
+
+def _openalex_keyword_expr(must: list[str], any_terms: list[str]) -> str:
+    """OpenAlex filter value: must bare-AND, any quoted-OR, whole group parens.
+
+    Single keyword keeps the legacy plain form (no quotes/parens). Multi-word
+    OR operands must be quoted so OR applies to phrases, not stray tokens.
+    """
+    must_terms = [_boolean_keyword(keyword) for keyword in must]
+    any_words = [_boolean_keyword(keyword) for keyword in any_terms]
+    must_terms = [term for term in must_terms if term]
+    any_words = [term for term in any_words if term]
+    if not must_terms and not any_words:
+        return ""
+    if not must_terms:
+        if len(any_words) == 1:
+            return any_words[0]
+        return "(" + " OR ".join(f'"{word}"' for word in any_words) + ")"
+    must_expr = (
+        must_terms[0]
+        if len(must_terms) == 1
+        else "(" + " AND ".join(must_terms) + ")"
+    )
+    if not any_words:
+        return must_expr
+    any_expr = (
+        f'"{any_words[0]}"'
+        if len(any_words) == 1
+        else "(" + " OR ".join(f'"{word}"' for word in any_words) + ")"
+    )
+    return f"{must_expr} AND {any_expr}"
+
+
+def _arxiv_keyword_expr(must: list[str], any_terms: list[str]) -> str:
+    """arXiv/Lucene expression: all terms phrase-quoted; group parens."""
+    must_terms = [
+        _boolean_keyword(keyword)
+        for keyword in must
+        if _boolean_keyword(keyword)
+    ]
+    any_words = [
+        _boolean_keyword(keyword)
+        for keyword in any_terms
+        if _boolean_keyword(keyword)
+    ]
+    if not must_terms and not any_words:
+        return ""
+    if not must_terms:
+        if len(any_words) == 1:
+            return f'all:"{any_words[0]}"'
+        return "(" + " OR ".join(f'all:"{word}"' for word in any_words) + ")"
+    must_expr = " AND ".join(f'all:"{word}"' for word in must_terms)
+    if len(must_terms) > 1:
+        must_expr = f"({must_expr})"
+    if not any_words:
+        return must_expr
+    any_expr = (
+        f'all:"{any_words[0]}"'
+        if len(any_words) == 1
+        else "(" + " OR ".join(f'all:"{word}"' for word in any_words) + ")"
+    )
+    return f"{must_expr} AND {any_expr}"
+
+
 def _keyword_tokens(keywords: list[str]) -> list[str]:
     tokens: list[str] = []
     seen: set[str] = set()
@@ -341,6 +436,8 @@ PLAN_SYSTEM_PROMPT = """你是文献检索规划助手。根据用户的检索�
   "mode": "search 或 references；用户要从某篇本地文献的参考文献/引用文献中筛选时用 references，否则 search",
   "local_paper_title": "mode=references 时填该论文在下方『已知本地文献』中的完整标题（逐字复制）；否则 null",
   "keywords": ["英文检索词，2-6 个；只放主题术语，不要放会议/期刊名、年份、'论文/paper' 这类词"],
+  "keywords_must": ["必须同时满足的关键词（领域/上下文，如「微服务」）；可为 []"],
+  "keywords_any": ["满足其一即可的替代关键词（并列的问题/方法，如「异常检测」「根因定位」）"],
   "venues": ["会议/期刊短名，优先使用下方『已知会议目录』里的缩写，如 INFOCOM、SIGMOD、NeurIPS；目录外的会议填通用英文短名；最多 5 个；没有则为 []"],
   "include_companion": false,
   "venue_rank": "用户只给了 CCF 等级而没有具体会议时填 "A"/"B"/"C"，否则 null",
@@ -355,6 +452,7 @@ PLAN_SYSTEM_PROMPT = """你是文献检索规划助手。根据用户的检索�
 
 规则：
 - keywords 必须是英文（用户可能用中文描述），优先核心术语。
+- 关键词分两个桶：keywords_must 内关键词必须同时满足（AND），keywords_any 内关键词满足任一即可（OR）。例：「微服务 异常检测 根因定位」→ keywords_must=["microservices"]、keywords_any=["anomaly detection","root cause localization"]；「A 和 B」→ must=[A,B]、any=[]；「A 或 B」→ must=[]、any=[A,B]；无明确关系或无法判断 → 全部放 keywords_any（默认 OR）。keywords 仍填两桶合集，保持兼容。
 - venue 与年份分开识别，例如 "InfoCom 2026" → venues=["INFOCOM"]、year_from=2026、year_to=2026。
 - 年份区间："2023 年以来 / 2023 之后" → year_from=2023、year_to={current_year}；"2022 之前 / 以前" → year_from=2000、year_to=2022；"2019–2021" → 2019 到 2021；"近三年" → {recent_from} 到 {current_year}；单个年份 → year_from 与 year_to 相同；没有年份信息则两者都为 null。
 - 用户提到会议时默认指主会（正式论文集）；只有用户明说 poster / demo / workshop / companion 时，才把该卷名写进 venues 或令 include_companion=true。
@@ -555,6 +653,8 @@ def _fallback_plan(query: str) -> dict[str, Any]:
         "mode": "search",
         "local_paper_title": None,
         "keywords": keywords,
+        "keywords_must": [],
+        "keywords_any": list(keywords),
         "venues": venues,
         "include_companion": False,
         "venue_rank": None,
@@ -605,6 +705,36 @@ def _sanitize_plan(raw: dict[str, Any], query: str) -> dict[str, Any]:
 
     keywords = _strip_non_topic_keywords(keywords, venue_names) or fallback["keywords"]
 
+    # Two-bucket keyword semantics (2026-12-13): must = AND, any = OR,
+    # combined as (must…) AND (any…). Missing/invalid buckets degrade to the
+    # legacy behaviour — every keyword in ``any`` (pure OR).
+    allowed = {keyword.casefold(): keyword for keyword in keywords}
+
+    def _bucket(value: Any) -> list[str]:
+        items = value if isinstance(value, list) else []
+        bucket: list[str] = []
+        seen: set[str] = set()
+        for item in items:
+            if not isinstance(item, str):
+                continue
+            key = _filter_safe(item).strip()[:80].casefold()
+            canonical = allowed.get(key)
+            if not canonical or key in seen:
+                continue
+            seen.add(key)
+            bucket.append(canonical)
+        return bucket[:8]
+
+    keywords_must = _bucket(raw.get("keywords_must"))
+    keywords_any = _bucket(raw.get("keywords_any"))
+    if not keywords_must and not keywords_any:
+        keywords_any = list(keywords)
+    else:
+        covered = {keyword.casefold() for keyword in keywords_must + keywords_any}
+        keywords_any.extend(
+            keyword for keyword in keywords if keyword.casefold() not in covered
+        )
+
     year_from = _clamp_int(raw.get("year_from"), 1900, 2100)
     year_to = _clamp_int(raw.get("year_to"), 1900, 2100)
     legacy_year = _clamp_int(raw.get("venue_year"), 1900, 2100)
@@ -642,6 +772,8 @@ def _sanitize_plan(raw: dict[str, Any], query: str) -> dict[str, Any]:
         "mode": mode,
         "local_paper_title": local_title,
         "keywords": keywords,
+        "keywords_must": keywords_must,
+        "keywords_any": keywords_any,
         "venues": venue_names,
         "include_companion": raw.get("include_companion") is True,
         "venue_rank": _sanitize_rank(raw.get("venue_rank")),
@@ -814,33 +946,64 @@ def _openalex_search(client: httpx.Client, ctx: SearchContext) -> list[dict[str,
         source_ids = [v.openalex_source_id for v in ctx.venues if v.openalex_source_id]
         if not source_ids:
             raise SourceSkipped(f"「{ctx.venue_name}」没有可用的 OpenAlex 来源")
-    keywords = _filter_safe(" ".join(ctx.keywords))
-    if not regime_a and not keywords:
+    must, any_terms = _keyword_buckets(ctx)
+    keyword_expr = _openalex_keyword_expr(must, any_terms)
+    if not regime_a and not keyword_expr:
         raise SourceSkipped("缺少检索关键词")
 
-    filters: list[str] = []
+    base_filters: list[str] = []
     if source_ids:
-        filters.append(f"primary_location.source.id:{'|'.join(source_ids)}")
-    if keywords:
-        filters.append(f"title_and_abstract.search:{keywords}")
-    filters.extend(_openalex_year_filters(ctx))
-    params: dict[str, Any] = {"filter": ",".join(filters), "per-page": 50, "select": _OPENALEX_SELECT}
-    if not keywords:
-        # No-topic venue query: enumerate the most-cited works of the volume.
-        params["sort"] = "cited_by_count:desc"
+        base_filters.append(f"primary_location.source.id:{'|'.join(source_ids)}")
+    year_filters = _openalex_year_filters(ctx)
 
+    def _request(expr: str) -> dict[str, Any]:
+        filters = list(base_filters)
+        if expr:
+            filters.append(f"title_and_abstract.search:{expr}")
+        filters.extend(year_filters)
+        params: dict[str, Any] = {
+            "filter": ",".join(filters),
+            "per-page": 50,
+            "select": _OPENALEX_SELECT,
+        }
+        if not expr:
+            # No-topic venue query: enumerate the most-cited works of the volume.
+            params["sort"] = "cited_by_count:desc"
+        return _openalex_request(client, "/works", params)
+
+    has_and = bool(keyword_expr and " AND " in keyword_expr)
     try:
-        payload = _openalex_request(client, "/works", params)
+        payload = _request(keyword_expr)
     except httpx.HTTPStatusError as exc:
         if exc.response.status_code not in (400, 403):
             raise
         # Retry without the venue filter (bad/unsupported source id); the
         # venue is then re-checked on each result below.
-        fallback_filters = [f for f in filters if not f.startswith("primary_location.source.id:")]
-        payload = _openalex_request(
-            client, "/works", {**params, "filter": ",".join(fallback_filters)}
-        )
+        base_filters = [
+            item
+            for item in base_filters
+            if not item.startswith("primary_location.source.id:")
+        ]
+        try:
+            payload = _request(keyword_expr)
+        except httpx.HTTPStatusError as retry_exc:
+            if retry_exc.response.status_code != 400:
+                raise
+            # Last resort: boolean syntax rejected — fall back to the legacy
+            # plain space-joined keywords so the source still contributes.
+            payload = _request(_filter_safe(" ".join(ctx.keywords)))
+            ctx.warnings.append(
+                "OpenAlex：布尔检索语法未被接受，已回落为普通关键词检索"
+            )
         source_ids = []
+
+    # AND semantics can zero out a source on a single missing term (the
+    # 2026-12-13 ICSE 2026 miss); degrade to flat OR once, then carry on.
+    if has_and and not payload.get("results"):
+        or_expr = _openalex_keyword_expr([], _keyword_terms(must, any_terms))
+        if or_expr and or_expr != keyword_expr:
+            payload = _request(or_expr)
+            ctx.warnings.append("OpenAlex：AND 查询无结果，已降级为 OR 重试")
 
     candidates: list[dict[str, Any]] = []
     for work in payload.get("results") or []:
@@ -1102,7 +1265,23 @@ def _conference_site_search(
             raise SourceSkipped(f"「{ctx.venue_name}」的官网需要具体年份")
         raise SourceSkipped(f"未收录「{ctx.venue_name}」的官网地址")
 
-    tokens = _keyword_tokens(ctx.keywords)
+    must_tokens = _keyword_tokens(list(ctx.keywords_must))
+    any_tokens = _keyword_tokens(list(ctx.keywords_any))
+    if not must_tokens and not any_tokens:
+        any_tokens = _keyword_tokens(ctx.keywords)
+
+    def _keep(title: str, require_all_must: bool = True) -> bool:
+        lowered = title.casefold()
+        if require_all_must and must_tokens and not all(
+            token in lowered for token in must_tokens
+        ):
+            return False
+        if any_tokens and not any(token in lowered for token in any_tokens):
+            return False
+        if not any_tokens and must_tokens:
+            return any(token in lowered for token in must_tokens)
+        return True
+
     results: list[dict[str, Any]] = []
     failed: list[str] = []
     for venue, year, home in targets:
@@ -1131,8 +1310,15 @@ def _conference_site_search(
             if key not in seen:
                 seen.add(key)
                 unique.append(title)
-        if tokens:
-            unique = [t for t in unique if any(token in t.casefold() for token in tokens)]
+        if must_tokens or any_tokens:
+            filtered = [title for title in unique if _keep(title)]
+            if not filtered and must_tokens:
+                # AND 过滤 0 命中：降为 OR（任一关键词命中）再试。
+                filtered = [title for title in unique if _keep(title, require_all_must=False)]
+                note = "会议官网：AND 过滤无结果，已降级为 OR 过滤"
+                if note not in ctx.warnings:
+                    ctx.warnings.append(note)
+            unique = filtered
         unique = unique[:CONFERENCE_MAX_TITLES]
         results.extend(
             {
@@ -1360,8 +1546,12 @@ def _arxiv_search(client: httpx.Client, ctx: SearchContext) -> list[dict[str, An
         # Venue-constrained searches enumerate the proceedings instead; arXiv
         # preprints of accepted papers are a Phase 1 source (§8.3).
         raise SourceSkipped("会议限定检索不使用 arXiv")
-    keywords = [keyword for keyword in ctx.keywords if keyword][:4]
-    if not keywords:
+    must, any_terms = _keyword_buckets(ctx)
+    must = [keyword for keyword in must if keyword][:4]
+    any_terms = [keyword for keyword in any_terms if keyword][:4]
+    terms = _keyword_terms(must, any_terms)[:4]
+    primary = _arxiv_keyword_expr(must, any_terms)
+    if not primary:
         raise SourceSkipped("缺少检索关键词")
 
     def _fetch(query: str) -> list[dict[str, Any]]:
@@ -1389,18 +1579,22 @@ def _arxiv_search(client: httpx.Client, ctx: SearchContext) -> list[dict[str, An
     # 淹没（regulation 一词 25 条全是无关论文）。相关性把关交给后续的模型筛选。
     # OR 组必须整体加括号：Lucene 中 AND 优先级高于 OR，不加括号时年份过滤
     # 只会作用在最后一个关键词上。请求间隔由 _arxiv_throttle 全局闸门保证。
-    anchor = max(keywords, key=lambda keyword: len(keyword.split()))
-    anchor_phrase = f'all:"{_filter_safe(anchor)}"'
-    rest_phrases = [
-        f'all:"{_filter_safe(keyword)}"'
-        for keyword in keywords
-        if keyword != anchor
-    ]
-    queries = [" AND ".join(f'all:"{_filter_safe(keyword)}"' for keyword in keywords)]
-    if rest_phrases:
-        queries.append(f"{anchor_phrase} AND ({' OR '.join(rest_phrases)})")
-    if len(keywords) > 1:
+    # 阶梯：默认 OR 全组，空 → 锚词单独；AND 意图（must/混合）空 → 先降
+    # OR 全组、再退锚词——跨源统一「AND 失败降 OR」。
+    anchor = max(terms, key=lambda keyword: len(keyword.split()))
+    anchor_phrase = f'all:"{_boolean_keyword(anchor)}"'
+    queries = [primary]
+    if " AND " in primary:
+        or_flat = _arxiv_keyword_expr([], terms)
+        if or_flat and or_flat != primary:
+            queries.append(or_flat)
+    if len(terms) > 1:
         queries.append(anchor_phrase)
+    deduped: list[str] = []
+    for query in queries:
+        if query not in deduped:
+            deduped.append(query)
+    queries = deduped
     candidates: list[dict[str, Any]] = []
     for query in queries:
         candidates = _fetch(query + year_suffix)
@@ -1443,24 +1637,49 @@ def _enumerate_venue_years(
     year_from: int | None,
     year_to: int | None,
     exclude_companion: bool,
+    query: str | None = None,
 ) -> list[dict[str, Any]]:
     """Per-year batched DBLP enumeration (§8.3): one LIMIT'd query per calendar
     year instead of a single newest-first LIMIT, which truncated multi-year
     windows to just the newest rows (a journal key holds all years in one flat
     key — the ton regression). Years run newest→oldest so the per-venue total
     cap drops the oldest year first; a query without a year window keeps the
-    single newest-first enumerate."""
+    single newest-first enumerate.
+
+    ``query`` (flat OR tokens)优先：关键词命中排在前面并占用配额；命中不足时
+    再用无查询枚举补满——FTS 是内连接，只有同义表述不含任何关键词 token 的论文
+    会被过滤掉，补足机制保住召回（2026-12-13 关键词检索接入本地枚举）。"""
+    limit = ENUMERATE_MAX_ROWS
+    per_venue_cap = ENUMERATE_PER_VENUE_MAX_ROWS
     if year_from is None or year_to is None:
-        return venue_index.enumerate(
+        rows = venue_index.enumerate(
             keys,
             year_from=year_from,
             year_to=year_to,
             exclude_companion=exclude_companion,
-            limit=ENUMERATE_MAX_ROWS,
+            query=query,
+            limit=limit,
         )
+        if query and len(rows) < per_venue_cap:
+            seen = {row["key"] for row in rows}
+            for row in venue_index.enumerate(
+                keys,
+                year_from=year_from,
+                year_to=year_to,
+                exclude_companion=exclude_companion,
+                limit=limit,
+            ):
+                if row["key"] in seen:
+                    continue
+                seen.add(row["key"])
+                rows.append(row)
+                if len(rows) >= per_venue_cap:
+                    break
+        return rows
+    years = range(int(year_to), int(year_from) - 1, -1)
     rows: list[dict[str, Any]] = []
-    for year in range(int(year_to), int(year_from) - 1, -1):
-        if len(rows) >= ENUMERATE_PER_VENUE_MAX_ROWS:
+    for year in years:
+        if len(rows) >= per_venue_cap:
             break
         rows.extend(
             venue_index.enumerate(
@@ -1468,9 +1687,28 @@ def _enumerate_venue_years(
                 year_from=year,
                 year_to=year,
                 exclude_companion=exclude_companion,
-                limit=ENUMERATE_MAX_ROWS,
+                query=query,
+                limit=limit,
             )
         )
+    if query and len(rows) < per_venue_cap:
+        seen = {row["key"] for row in rows}
+        for year in years:
+            if len(rows) >= per_venue_cap:
+                break
+            for row in venue_index.enumerate(
+                keys,
+                year_from=year,
+                year_to=year,
+                exclude_companion=exclude_companion,
+                limit=limit,
+            ):
+                if row["key"] in seen:
+                    continue
+                seen.add(row["key"])
+                rows.append(row)
+                if len(rows) >= per_venue_cap:
+                    break
     return rows
 
 
@@ -1496,6 +1734,7 @@ def _enumerate_source(client: httpx.Client, ctx: SearchContext) -> list[dict[str
                 year_from=ctx.year_from,
                 year_to=ctx.year_to,
                 exclude_companion=not ctx.include_companion,
+                query=(" ".join(ctx.keywords)[:200] or None),
             )
         if rows:
             candidates.extend(_dblp_candidate(row, venue) for row in rows)
@@ -1567,13 +1806,25 @@ def _dblp_title_search(client: httpx.Client, ctx: SearchContext) -> list[dict[st
             f"{('/' + ctx.venue_field) if ctx.venue_field else ''} 对应的会议/期刊，跳过 DBLP 标题检索"
         )
     keys = list(key_venues)[:800]
-    rows = venue_index.enumerate(
-        keys,
-        query=" ".join(ctx.keywords)[:200],
-        year_from=ctx.year_from,
-        year_to=ctx.year_to,
-        limit=DBLP_TITLE_HITS_BPRIME if bprime else DBLP_TITLE_HITS,
-    )
+    must, any_terms = _keyword_buckets(ctx)
+    limit = DBLP_TITLE_HITS_BPRIME if bprime else DBLP_TITLE_HITS
+
+    def _enumerate(must_bucket: list[str], any_bucket: list[str]):
+        return venue_index.enumerate(
+            keys,
+            must_keywords=[keyword[:200] for keyword in must_bucket],
+            any_keywords=[keyword[:200] for keyword in any_bucket],
+            year_from=ctx.year_from,
+            year_to=ctx.year_to,
+            limit=limit,
+        )
+
+    rows = _enumerate(must, any_terms)
+    if not rows and must and (len(must) > 1 or any_terms):
+        # AND 语义整源 0 条：降为纯 OR 重试一次（跨源统一策略）。
+        rows = _enumerate([], _keyword_terms(must, any_terms))
+        if rows:
+            ctx.warnings.append("DBLP 标题检索：AND 无结果，已降级为 OR 重试")
     if not rows:
         raise SourceSkipped("DBLP 标题检索没有命中")
     return [
@@ -2793,6 +3044,7 @@ def _sub_context(
     return SearchContext(
         query=query,
         keywords=list(sub.keywords),
+        keywords_any=list(sub.keywords),
         year_from=plan.get("year_from"),
         year_to=plan.get("year_to"),
         topic=plan.get("topic") or "",
@@ -3017,6 +3269,8 @@ def run_discovery_job(
         return SearchContext(
             query=query,
             keywords=list(plan.get("keywords") or []),
+            keywords_must=list(plan.get("keywords_must") or []),
+            keywords_any=list(plan.get("keywords_any") or []),
             venues=venues,
             year_from=None if reference_mode else plan.get("year_from"),
             year_to=None if reference_mode else plan.get("year_to"),

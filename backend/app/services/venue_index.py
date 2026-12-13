@@ -674,6 +674,16 @@ def _row_to_pub(row: tuple[Any, ...]) -> dict[str, Any]:
     }
 
 
+def _match_tokens(keywords: list[str] | tuple[str, ...] | None) -> list[str]:
+    """Keyword phrases → lowercase FTS tokens (deduped, ≤12)."""
+    tokens: list[str] = []
+    for keyword in keywords or []:
+        for token in _QUERY_TOKEN_RE.findall(str(keyword).lower()):
+            if len(token) >= 2 and token not in tokens:
+                tokens.append(token)
+    return tokens[:12]
+
+
 def enumerate(
     venue_keys: list[str] | tuple[str, ...],
     *,
@@ -681,11 +691,19 @@ def enumerate(
     year_to: int | None = None,
     volume_keys: list[str] | tuple[str, ...] | None = None,
     query: str | None = None,
+    must_keywords: list[str] | tuple[str, ...] | None = None,
+    any_keywords: list[str] | tuple[str, ...] | None = None,
     limit: int | None = None,
     exclude_companion: bool = False,
 ) -> list[dict[str, Any]]:
     """Papers of the given venues (optionally pinned volumes / years), ranked
-    by bm25 when ``query`` tokens are given, newest first otherwise.
+    by bm25 when query keywords are given, newest first otherwise.
+
+    Keyword semantics: ``must_keywords`` are AND-ed at token level,
+    ``any_keywords`` are OR-ed, and the two buckets combine as
+    ``(must…) AND (any…)`` — the search pipeline's two-bucket model.
+    ``query`` is the legacy flat-OR form (tokens OR-ed); explicit buckets take
+    precedence when either is non-empty.
 
     ``exclude_companion`` drops Companion/Workshop/Poster/Demo/Tutorial/Doctoral
     volumes by booktitle text (design §6.2): the dump's keys are flat, so the
@@ -722,15 +740,27 @@ def enumerate(
     if year_to is not None:
         where.append("p.year <= ?")
         params.append(int(year_to))
-    sql += " JOIN pubs_fts f ON f.rowid = p.rowid" if query else ""
-    if query:
-        tokens = [token for token in _QUERY_TOKEN_RE.findall(query.lower()) if len(token) >= 2][:12]
+    must_tokens = _match_tokens(must_keywords)
+    any_tokens = _match_tokens(any_keywords)
+    match_expr = ""
+    if must_tokens or any_tokens:
+        parts: list[str] = []
+        if must_tokens:
+            parts.append("(" + " AND ".join(f'"{token}"' for token in must_tokens) + ")")
+        if any_tokens:
+            parts.append("(" + " OR ".join(f'"{token}"' for token in any_tokens) + ")")
+        match_expr = " AND ".join(parts)
+    elif query:
+        tokens = _match_tokens([query])
         if not tokens:
             return []
+        match_expr = " OR ".join(f'"{token}"' for token in tokens)
+    sql += " JOIN pubs_fts f ON f.rowid = p.rowid" if match_expr else ""
+    if match_expr:
         where.append("pubs_fts MATCH ?")
-        params.append(" OR ".join(f'"{token}"' for token in tokens))
+        params.append(match_expr)
     sql += " WHERE " + " AND ".join(where)
-    sql += " ORDER BY " + ("bm25(pubs_fts)" if query else "p.year DESC, p.rowid DESC")
+    sql += " ORDER BY " + ("bm25(pubs_fts)" if match_expr else "p.year DESC, p.rowid DESC")
     sql += f" LIMIT {int(limit)}"
     try:
         db = _connect_ro()

@@ -146,6 +146,29 @@ def test_enumerate_fts(index):
     assert venue_index.enumerate(["conf/icse"], query="quantum") == []
 
 
+def test_enumerate_keyword_buckets(index):
+    # any = OR：任一命中即可
+    hits = venue_index.enumerate(
+        ["conf/icse"], any_keywords=["mining", "legacy"]
+    )
+    assert {row["dblp_key"] for row in hits} == {
+        "conf/icse/2024/WanZSLD24",
+        "conf/icse/OldA09",
+    }
+    # must = AND（token 级）：两篇各命中一个词 → 0 条
+    assert (
+        venue_index.enumerate(
+            ["conf/icse"], must_keywords=["mining"], any_keywords=["legacy"]
+        )
+        == []
+    )
+    # (must…) AND (any…)：同一篇同时命中两个桶
+    hits = venue_index.enumerate(
+        ["conf/icse"], must_keywords=["mining"], any_keywords=["logs"]
+    )
+    assert [row["dblp_key"] for row in hits] == ["conf/icse/2024/WanZSLD24"]
+
+
 def test_journal_column(index):
     rows = venue_index.enumerate(["journals/pvldb"])
     assert rows[0]["journal"] == "Proc. VLDB Endow."

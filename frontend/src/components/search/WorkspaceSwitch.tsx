@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
 /**
- * 工作区切换（文献阅读台 | 论文搜索）：出现在每个页面的左上区域。
+ * 工作区切换（文献阅读台 | 文献搜索）：出现在每个页面的左上区域。
  * compact 用于论文详情 / 笔记页的顶栏；vert 用于搜索工作台收起后的 64px 侧栏。
  * vert 模式下文字被隐藏，用 antd Tooltip 悬停提示（秒出、随主题配色）。
  */
@@ -77,7 +77,7 @@ export function WorkspaceSwitch({
       aria-label="工作区切换"
     >
       {renderButton("desk", "文献阅读台", <BookOutlined />, "/")}
-      {renderButton("search", "论文搜索", <CompassOutlined />, "/search")}
+      {renderButton("search", "文献搜索", <CompassOutlined />, "/search")}
     </div>
   );
 }

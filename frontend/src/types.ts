@@ -351,6 +351,9 @@ export interface ReferencePaper {
 
 export interface DiscoveryPlan {
   keywords: string[];
+  /** 两桶关键词（2026-12-13）：must 内 AND、any 内 OR，组合为 (must…) AND (any…)。 */
+  keywords_must?: string[];
+  keywords_any?: string[];
   /** 解析成功的会议缩写（兼容：仅保留一个版本，新代码读 venues）。 */
   venue_name: string | null;
   /** 兼容字段：单年查询的年份，区间查询为 null。 */

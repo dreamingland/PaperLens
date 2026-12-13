@@ -1917,7 +1917,7 @@ export function SearchWorkspace() {
         ) : (
           <>
             <SideHead
-              subtitle="论文搜索"
+              subtitle="文献搜索"
               brandTitle="返回首页"
               collapseTitle="收起会话列表"
               onBrandClick={() => setSideOpen(false)}
@@ -2123,7 +2123,7 @@ export function SearchWorkspace() {
             >
               <MenuOutlined />
             </button>
-            <span className="ttl">{detail?.session.title || "论文搜索"}</span>
+            <span className="ttl">{detail?.session.title || "文献搜索"}</span>
             {anyRunning && <span className="pulse" />}
           </header>
 

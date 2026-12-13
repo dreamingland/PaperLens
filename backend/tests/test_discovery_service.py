@@ -729,7 +729,7 @@ def test_openalex_search_filters_by_source_and_year_range(monkeypatch):
 
     monkeypatch.setattr(ds, "_openalex_request", fake_request)
     ctx = ds.SearchContext(
-        query="q", keywords=["anomaly", "detection"], venues=[_venue("ICSE")],
+        query="q", keywords=["anomaly detection"], venues=[_venue("ICSE")],
         year_from=2023, year_to=2026, regime="A",
     )
     ds._openalex_search(None, ctx)
@@ -824,11 +824,10 @@ def test_arxiv_search_skips_regime_a_and_bounds_by_date(monkeypatch):
     monkeypatch.setattr(ds, "ARXIV_REQUEST_INTERVAL_S", 0)
     client = FakeClient()
     ds._arxiv_search(client, ds.SearchContext(query="q", keywords=["agent", "LLM"], year_from=2023, year_to=2025))
-    # 空 feed 按阶梯降档：AND 全词 → 锚词 AND 其余词 OR 组 → 锚词单独；
+    # 默认 OR（扁平 keywords 全部视作 any）：OR 全组 → 锚词单独；
     # 年份过滤始终挂在整条查询末尾（OR 组已加括号，AND 优先级高于 OR）
-    assert client.queries[0]["search_query"] == 'all:"agent" AND all:"LLM" AND submittedDate:[202301010000 TO 202512312359]'
-    assert client.queries[1]["search_query"] == 'all:"agent" AND (all:"LLM") AND submittedDate:[202301010000 TO 202512312359]'
-    assert client.queries[2]["search_query"] == 'all:"agent" AND submittedDate:[202301010000 TO 202512312359]'
+    assert client.queries[0]["search_query"] == '(all:"agent" OR all:"LLM") AND submittedDate:[202301010000 TO 202512312359]'
+    assert client.queries[1]["search_query"] == 'all:"agent" AND submittedDate:[202301010000 TO 202512312359]'
     assert client.queries[0]["max_results"] == 25
 
 
@@ -1667,10 +1666,9 @@ def test_arxiv_search_relaxes_to_anchor_or_group_when_and_empty(monkeypatch):
     ctx = ds.SearchContext(query="q", keywords=["coin mixing", "regulation"])
     rows = ds._arxiv_search(FakeClient(), ctx)
     assert len(queries) == 2
-    assert 'all:"coin mixing" AND all:"regulation"' in queries[0]
-    # 第二级：锚词取最长的短语（coin mixing），其余词降档为 OR 组
-    assert queries[1].startswith('all:"coin mixing" AND (')
-    assert 'all:"regulation"' in queries[1]
+    # 默认 OR：第一档就是 OR 全组；0 命中后退锚词（最长短语 coin mixing）
+    assert queries[0] == '(all:"coin mixing" OR all:"regulation")'
+    assert queries[1] == 'all:"coin mixing"'
     assert [row["title"] for row in rows] == ["Coin Mixing Under Regulation"]
     assert rows[0]["arxiv_id"] == "2501.00001"
 
@@ -1688,19 +1686,25 @@ def test_arxiv_search_relaxes_to_anchor_alone_when_group_empty(monkeypatch):
     class FakeClient:
         def get(self, url, params=None):
             queries.append(params["search_query"])
-            if " AND " in params["search_query"]:
-                # 前两级（AND 全词、锚词+OR 组）都 0 命中
+            if " AND " in params["search_query"] or " OR " in params["search_query"]:
+                # 前两级（AND 全词、OR 全组）都 0 命中
                 return FakeResponse('<feed xmlns="http://www.w3.org/2005/Atom"/>')
             return FakeResponse(
                 _arxiv_feed_one("Coin Mixing Survey", "2503.00003", 2025)
             )
 
     monkeypatch.setattr(ds, "ARXIV_REQUEST_INTERVAL_S", 0)
-    ctx = ds.SearchContext(query="q", keywords=["coin mixing", "regulation"])
+    # AND 意图（must + any）：AND → OR 全组 → 锚词单独
+    ctx = ds.SearchContext(
+        query="q",
+        keywords=["coin mixing", "regulation"],
+        keywords_must=["coin mixing"],
+        keywords_any=["regulation"],
+    )
     rows = ds._arxiv_search(FakeClient(), ctx)
     assert len(queries) == 3
     assert queries[0] == 'all:"coin mixing" AND all:"regulation"'
-    assert queries[1] == 'all:"coin mixing" AND (all:"regulation")'
+    assert queries[1] == '(all:"coin mixing" OR all:"regulation")'
     assert queries[2] == 'all:"coin mixing"'
     assert [row["title"] for row in rows] == ["Coin Mixing Survey"]
     assert rows[0]["arxiv_id"] == "2503.00003"
@@ -1724,10 +1728,14 @@ def test_arxiv_search_keeps_and_when_it_hits(monkeypatch):
                 _arxiv_feed_one("Threshold Encryption", "2502.00002", 2024)
             )
 
-    ctx = ds.SearchContext(query="q", keywords=["threshold encryption", "committee"])
+    ctx = ds.SearchContext(
+        query="q",
+        keywords=["threshold encryption", "committee"],
+        keywords_must=["threshold encryption", "committee"],
+    )
     rows = ds._arxiv_search(FakeClient(), ctx)
     assert len(queries) == 1
-    assert 'all:"threshold encryption" AND all:"committee"' in queries[0]
+    assert '(all:"threshold encryption" AND all:"committee")' in queries[0]
     assert rows[0]["arxiv_id"] == "2502.00002"
 
 
@@ -2620,3 +2628,186 @@ def test_discovery_caps_and_topn_override(monkeypatch):
     assert ds._discovery_caps("deep") == (120, 120)
     # TOPN 只覆盖精判池：均衡展示上限保持 50。
     assert ds._discovery_caps("balanced") == (120, 50)
+
+
+# ---------------------------------------------------------------------------
+# Two-bucket keyword semantics (2026-12-13): must = AND, any = OR
+# ---------------------------------------------------------------------------
+
+
+def test_openalex_search_two_bucket_keywords(monkeypatch):
+    captured: list[dict] = []
+
+    def fake_request(client, path, params):
+        captured.append(params)
+        return {"results": []}
+
+    monkeypatch.setattr(ds, "_openalex_request", fake_request)
+    ctx = ds.SearchContext(
+        query="q",
+        keywords=["microservices", "anomaly detection", "root cause localization"],
+        keywords_must=["microservices"],
+        keywords_any=["anomaly detection", "root cause localization"],
+        regime="B",
+    )
+    ds._openalex_search(None, ctx)
+    assert captured[0]["filter"].startswith(
+        'title_and_abstract.search:microservices AND ("anomaly detection" OR "root cause localization")'
+    )
+    # AND 0 条 → 自动扁平化 OR 重试一次（跨源统一降级）
+    assert len(captured) == 2
+    assert captured[1]["filter"].startswith(
+        'title_and_abstract.search:("microservices" OR "anomaly detection" OR "root cause localization")'
+    )
+    assert any("降级为 OR" in warning for warning in ctx.warnings)
+
+
+def test_openalex_search_default_or_for_flat_keywords(monkeypatch):
+    captured: list[dict] = []
+
+    def fake_request(client, path, params):
+        captured.append(params)
+        return {"results": []}
+
+    monkeypatch.setattr(ds, "_openalex_request", fake_request)
+    ctx = ds.SearchContext(
+        query="q", keywords=["anomaly detection", "root cause analysis"], regime="B"
+    )
+    ds._openalex_search(None, ctx)
+    # 扁平 keywords = 纯 OR，不触发降级重试
+    assert len(captured) == 1
+    assert captured[0]["filter"] == (
+        'title_and_abstract.search:("anomaly detection" OR "root cause analysis")'
+    )
+
+
+def test_openalex_search_sanitizes_boolean_keywords(monkeypatch):
+    captured: list[dict] = []
+
+    def fake_request(client, path, params):
+        captured.append(params)
+        return {"results": []}
+
+    monkeypatch.setattr(ds, "_openalex_request", fake_request)
+    ctx = ds.SearchContext(
+        query="q",
+        keywords=['micro)services,"', 'anomaly "detection"'],
+        keywords_must=['micro)services,"'],
+        keywords_any=['anomaly "detection"'],
+        regime="B",
+    )
+    ds._openalex_search(None, ctx)
+    # 引号/括号/逗号先剥掉，避免破坏布尔语法与 filter 分隔
+    assert captured[0]["filter"] == (
+        'title_and_abstract.search:micro services AND "anomaly detection"'
+    )
+
+
+def test_arxiv_search_mixed_buckets_expression(monkeypatch):
+    queries: list[str] = []
+
+    class FakeResponse:
+        text = '<feed xmlns="http://www.w3.org/2005/Atom"/>'
+
+        def raise_for_status(self):
+            return None
+
+    class FakeClient:
+        def get(self, url, params=None):
+            queries.append(params["search_query"])
+            return FakeResponse()
+
+    monkeypatch.setattr(ds, "ARXIV_REQUEST_INTERVAL_S", 0)
+    ctx = ds.SearchContext(
+        query="q",
+        keywords=["microservices", "anomaly detection", "root cause localization"],
+        keywords_must=["microservices"],
+        keywords_any=["anomaly detection", "root cause localization"],
+    )
+    ds._arxiv_search(FakeClient(), ctx)
+    assert queries[0] == (
+        'all:"microservices" AND (all:"anomaly detection" OR all:"root cause localization")'
+    )
+    assert queries[1] == (
+        '(all:"microservices" OR all:"anomaly detection" OR all:"root cause localization")'
+    )
+    assert queries[2] == 'all:"root cause localization"'
+
+
+def test_sanitize_plan_keyword_buckets():
+    plan = ds._sanitize_plan(
+        {
+            "keywords": ["microservices", "anomaly detection", "root cause localization"],
+            "keywords_must": ["microservices", "ICSE"],
+            "keywords_any": ["anomaly detection", "root cause localization"],
+        },
+        "微服务 异常检测 根因定位",
+    )
+    assert plan["keywords_must"] == ["microservices"]  # 非关键词（ICSE）被剔除
+    assert plan["keywords_any"] == ["anomaly detection", "root cause localization"]
+
+    # 模型没给桶 → 全部 OR（旧行为兼容）
+    plan = ds._sanitize_plan({"keywords": ["a b", "c d"]}, "q")
+    assert plan["keywords_must"] == []
+    assert plan["keywords_any"] == ["a b", "c d"]
+
+    # 未分桶的关键词并入 any，不丢词
+    plan = ds._sanitize_plan({"keywords": ["a b", "c d"], "keywords_must": ["a b"]}, "q")
+    assert plan["keywords_must"] == ["a b"]
+    assert plan["keywords_any"] == ["c d"]
+
+
+def test_enumerate_venue_years_keyword_first_then_fill(monkeypatch):
+    calls: list[dict] = []
+    row = {
+        "key": "conf/icse/2024/x", "venue_key": "conf/icse", "volume_key": None,
+        "year": 2024, "title": "Anomaly Detection", "authors": [],
+        "booktitle": None, "journal": None, "doi": None, "ee": None,
+    }
+
+    def fake_enum(keys, **kwargs):
+        calls.append(kwargs)
+        return [dict(row)]
+
+    monkeypatch.setattr(ds.venue_index, "enumerate", fake_enum)
+    rows = ds._enumerate_venue_years(
+        ["conf/icse"], year_from=2024, year_to=2024,
+        exclude_companion=True, query="anomaly",
+    )
+    # 关键词轮 + 无查询补足轮；同 key 去重
+    assert len(calls) == 2
+    assert calls[0]["query"] == "anomaly"
+    assert calls[1].get("query") is None
+    assert len(rows) == 1
+
+
+def test_dblp_title_search_degrades_and_to_or(monkeypatch):
+    calls: list[dict] = []
+    row = {
+        "key": "journals/tsc/x", "venue_key": "journals/tsc", "volume_key": None,
+        "year": 2024, "title": "TraceHG Anomaly Paper", "authors": ["A"],
+        "booktitle": None, "journal": "IEEE Trans. Serv. Comput.", "doi": None, "ee": None,
+    }
+
+    def fake_enum(keys, **kwargs):
+        calls.append(kwargs)
+        if kwargs.get("must_keywords"):
+            return []
+        return [dict(row)]
+
+    monkeypatch.setattr(ds.venue_index, "status", lambda: {"status": "ready"})
+    monkeypatch.setattr(ds.venue_index, "enumerate", fake_enum)
+    ctx = ds.SearchContext(
+        query="q",
+        keywords=["microservice", "anomaly detection"],
+        keywords_must=["microservice"],
+        keywords_any=["anomaly detection"],
+        regime="B",
+    )
+    rows = ds._dblp_title_search(None, ctx)
+    assert len(calls) == 2
+    assert calls[0]["must_keywords"] == ["microservice"]
+    assert calls[1]["must_keywords"] == []
+    assert calls[1]["any_keywords"] == ["microservice", "anomaly detection"]
+    assert any("降级为 OR" in warning for warning in ctx.warnings)
+    assert rows and rows[0]["title"] == "TraceHG Anomaly Paper"

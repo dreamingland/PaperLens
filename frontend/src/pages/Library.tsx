@@ -13,9 +13,16 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { api, errorMessage } from "../api/client";
 import { PdfImportModal } from "../components/PdfImportModal";
-import { DeskSide } from "../components/search/DeskSide";
+import { DeskSide, type SideTagGroup } from "../components/search/DeskSide";
+import { TagCloud, memberTagSet } from "../components/TagCloud";
 import { useDeskCollapsed } from "../lib/deskLayout";
 import { authorsText } from "../lib/format";
+import { useTagGroups } from "../lib/tagGroups";
+import {
+  buildMergedTopics,
+  countTags,
+  paperMatchesTopics,
+} from "../lib/tagTopics";
 import { computeFieldGroups, computeVenueStats } from "../lib/venueStats";
 import type { Paper, Venue } from "../types";
 
@@ -70,9 +77,11 @@ function PaperStatusIcons({ paper }: { paper: Paper }) {
 function PaperCardView({
   paper,
   onOpen,
+  highlightTags,
 }: {
   paper: Paper;
   onOpen: (paper: Paper) => void;
+  highlightTags?: Set<string>;
 }) {
   // 标签最多显示 3 个，其余折叠为「+N」（悬停看全部；搜索仍匹配完整标签集）
   const visibleTags = paper.tags.filter((tag) => tag !== "推荐");
@@ -98,7 +107,13 @@ function PaperCardView({
         {/* 标签只占一行：最多 3 个 + 「+N」，超宽时收缩省略，绝不折行 */}
         <span className="ptags">
           {shownTags.map((tag) => (
-            <span className="mini" key={tag} title={tag}>
+            <span
+              className={
+                highlightTags?.has(tag) ? "mini hl" : "mini"
+              }
+              key={tag}
+              title={tag}
+            >
               {tag}
             </span>
           ))}
@@ -137,6 +152,17 @@ export function Library() {
   const [importOpen, setImportOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const [collapsed, setCollapsed] = useDeskCollapsed();
+  // 词云两段式确认：已确认分组（侧栏每轮一行，localStorage 持久化）、待确认草稿
+  const {
+    groups: tagGroups,
+    active: activeGroup,
+    addGroup,
+    activate: activateGroup,
+    remove: removeGroup,
+  } = useTagGroups();
+  const [pendingTags, setPendingTags] = useState<string[] | null>(null);
+  const [showTail, setShowTail] = useState(false);
+  const [cloudLayout, setCloudLayout] = useState<"flow" | "centered">("centered");
 
   const currentYear = new Date().getFullYear();
   const yearFrom =
@@ -151,13 +177,100 @@ export function Library() {
   const fieldGroups = useMemo(() => computeFieldGroups(venues), [venues]);
   const activeField = fieldGroups.find((group) => group.field === field);
 
-  function changeField(nextField: string) {
+  // 词云范围 = 当前领域（或全部文献）；分组视图与领域互斥，此时范围为全部
+  const scopedPapers = useMemo(
+    () =>
+      field
+        ? allPapers.filter((paper) => paper.venue.field === field)
+        : allPapers,
+    [allPapers, field],
+  );
+  const topics = useMemo(
+    () => buildMergedTopics(countTags(scopedPapers)),
+    [scopedPapers],
+  );
+  const topicHeadCount = useMemo(
+    () => topics.filter((topic) => topic.count >= 2).length,
+    [topics],
+  );
+  const activeGroupObj =
+    tagGroups.find((group) => group.id === activeGroup) ?? null;
+  const activeTags = activeGroupObj?.tags ?? [];
+  const highlightTags = useMemo(() => memberTagSet(activeTags), [activeTags]);
+  // 分组筛选在服务端筛选结果之上再按标签过滤（主题匹配 = 成员标签任一命中）
+  const visiblePapers = useMemo(
+    () =>
+      activeTags.length > 0
+        ? papers.filter((paper) => paperMatchesTopics(paper, activeTags))
+        : papers,
+    [papers, activeTags],
+  );
+  const sideTagGroups: SideTagGroup[] = useMemo(
+    () =>
+      tagGroups.map((group) => ({
+        ...group,
+        count: allPapers.filter((paper) =>
+          paperMatchesTopics(paper, group.tags),
+        ).length,
+      })),
+    [tagGroups, allPapers],
+  );
+  const hiddenByGroup = papers.length - visiblePapers.length;
+
+  function applyField(nextField: string) {
     setField(nextField);
     const next = new URLSearchParams(searchParams);
     if (nextField) next.set("field", nextField);
     else next.delete("field");
     setSearchParams(next, { replace: true });
   }
+
+  function changeField(nextField: string) {
+    activateGroup(null);
+    setPendingTags(null);
+    applyField(nextField);
+  }
+
+  function openTagGroup(id: string) {
+    activateGroup(id);
+    applyField("");
+    setPendingTags(null);
+  }
+
+  function toggleTopic(topic: string) {
+    setPendingTags((current) => {
+      const base = current ?? [];
+      return base.includes(topic)
+        ? base.filter((item) => item !== topic)
+        : base.concat(topic);
+    });
+  }
+
+  function confirmSelection() {
+    if (!pendingTags || pendingTags.length === 0) {
+      setPendingTags(null);
+      return;
+    }
+    // 相同标签集合（顺序无关）不重复建行：激活已有分组并弹出提示
+    const key = [...pendingTags].sort().join("\u0000");
+    const existing = tagGroups.find(
+      (group) => [...group.tags].sort().join("\u0000") === key,
+    );
+    if (existing) {
+      activateGroup(existing.id);
+      message.info("该标签组合已在左侧栏，已切换到已有分组");
+      setPendingTags(null);
+      return;
+    }
+    addGroup(pendingTags);
+    setPendingTags(null);
+  }
+
+  // URL 带领域筛选（?field=）时，恢复的标签分组激活态不再适用
+  useEffect(() => {
+    if (field) activateGroup(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -243,7 +356,11 @@ export function Library() {
       <DeskSide
         venues={venues}
         field={field}
+        tagGroups={sideTagGroups}
+        activeGroup={activeGroup}
         onField={changeField}
+        onTagGroup={openTagGroup}
+        onTagGroupRemove={removeGroup}
         onCollapse={() => setCollapsed(true)}
       />
 
@@ -268,7 +385,7 @@ export function Library() {
               className="btn sm"
               onClick={() => navigate("/search")}
             >
-              <CompassOutlined /> 论文搜索
+              <CompassOutlined /> 文献搜索
             </button>
             <button
               type="button"
@@ -284,11 +401,17 @@ export function Library() {
               <div className="hero">
                 <div>
                   <span className="eyebrow">LOCAL-FIRST LIBRARY</span>
-                  <h1>{activeField ? activeField.label : "你的文献，都在手边"}</h1>
+                  <h1>
+                    {activeGroupObj
+                      ? `${activeGroupObj.tags.join("、")} · 相关文献`
+                      : activeField
+                        ? activeField.label
+                        : "你的文献，都在手边"}
+                  </h1>
                   <p>
                     {activeField
                       ? `${activeField.full} · 共 ${activeField.total} 篇；领域与分级依据 CCF 推荐目录（2026）。`
-                      : "PDF、笔记、导读与评价保存在本机；需要新文献时，切换到「论文搜索」。"}
+                      : "PDF、笔记、导读与评价保存在本机；需要新文献时，切换到「文献搜索」。"}
                   </p>
                 </div>
                 <div className="hstats">
@@ -391,15 +514,77 @@ export function Library() {
                 </button>
               </div>
 
+              {allPapers.length > 0 && (
+              <TagCloud
+                scopeText={`${activeField ? `${activeField.label}领域` : "全部文献"} · ${scopedPapers.length} 篇 · ${topicHeadCount} 个主题`}
+                topics={topics}
+                totalPapers={scopedPapers.length}
+                selected={pendingTags ?? activeTags}
+                onToggleTopic={toggleTopic}
+                showTail={showTail}
+                onToggleTail={() => setShowTail((value) => !value)}
+                layout={cloudLayout}
+                onLayoutChange={setCloudLayout}
+              />
+              )}
+
               <div className="lmeta">
                 <span>
-                  {loading ? "检索中…" : `共 ${papers.length} 篇`}
+                  {loading
+                    ? "检索中…"
+                    : `共 ${visiblePapers.length} 篇${activeGroupObj ? " · 与所选标签相关" : ""}`}
                   {hasFilters && !loading ? "（已筛选）" : ""}
                 </span>
                 {hasFilters && (
                   <button type="button" className="link-btn" onClick={clearFilters}>
                     清除筛选
                   </button>
+                )}
+                {pendingTags !== null ? (
+                  <span className="draft-sel">
+                    <span className="draft-label">本次选择：</span>
+                    {pendingTags.length === 0 ? (
+                      <span className="draft-empty">（尚未选择标签）</span>
+                    ) : (
+                      pendingTags.map((tag) => (
+                        <span className="draft-chip" key={tag}>
+                          {tag}
+                          <button
+                            type="button"
+                            aria-label={`移除 ${tag}`}
+                            onClick={() =>
+                              setPendingTags((current) =>
+                                (current ?? []).filter((item) => item !== tag),
+                              )
+                            }
+                          >
+                            ✕
+                          </button>
+                        </span>
+                      ))
+                    )}
+                    <button
+                      type="button"
+                      className="btn pri sm"
+                      onClick={confirmSelection}
+                    >
+                      确认
+                    </button>
+                    <button
+                      type="button"
+                      className="draft-cancel"
+                      onClick={() => setPendingTags(null)}
+                    >
+                      取消
+                    </button>
+                  </span>
+                ) : (
+                  activeGroupObj &&
+                  hiddenByGroup > 0 && (
+                    <span className="hidden-note">
+                      已隐藏 {hiddenByGroup} 篇不相关
+                    </span>
+                  )
                 )}
                 <span className="hint">点击卡片查看详情</span>
               </div>
@@ -413,7 +598,7 @@ export function Library() {
                 </div>
               )}
 
-              {loading && papers.length === 0 ? (
+              {loading && visiblePapers.length === 0 ? (
                 <div className="pgrid">
                   {Array.from({ length: 6 }).map((_, index) => (
                     <div className="pcard" key={index} style={{ minHeight: 180 }}>
@@ -424,19 +609,22 @@ export function Library() {
                     </div>
                   ))}
                 </div>
-              ) : papers.length === 0 ? (
+              ) : visiblePapers.length === 0 ? (
                 <div className="empty-lib">
-                  {hasFilters
-                    ? "没有符合当前筛选条件的文献，试试清除筛选"
-                    : "文献库为空。请先在 backend 运行 python -m app.seed 初始化初始文献。"}
+                  {activeGroupObj
+                    ? "没有与所选标签相关的文献，试试删除该分组或更换标签"
+                    : hasFilters
+                      ? "没有符合当前筛选条件的文献，试试清除筛选"
+                      : "文献库为空。请先在 backend 运行 python -m app.seed 初始化初始文献。"}
                 </div>
               ) : (
                 <div className="pgrid">
-                  {papers.map((paper) => (
+                  {visiblePapers.map((paper) => (
                     <PaperCardView
                       key={paper.id}
                       paper={paper}
                       onOpen={openPaper}
+                      highlightTags={highlightTags}
                     />
                   ))}
                 </div>
