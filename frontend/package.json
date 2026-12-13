@@ -1,7 +1,7 @@
 {
   "name": "paperlens-frontend",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.1",
   "description": "PaperLens web frontend",
   "license": "AGPL-3.0-or-later",
   "homepage": "https://github.com/dreamingland/paperlens",
