@@ -385,7 +385,7 @@ export function Library() {
               className="btn sm"
               onClick={() => navigate("/search")}
             >
-              <CompassOutlined /> 文献搜索
+              <CompassOutlined /> 文献发现
             </button>
             <button
               type="button"
@@ -411,7 +411,7 @@ export function Library() {
                   <p>
                     {activeField
                       ? `${activeField.full} · 共 ${activeField.total} 篇；领域与分级依据 CCF 推荐目录（2026）。`
-                      : "PDF、笔记、导读与评价保存在本机；需要新文献时，切换到「文献搜索」。"}
+                      : "PDF、笔记、导读与评价保存在本机；需要新文献时，切换到「文献发现」。"}
                   </p>
                 </div>
                 <div className="hstats">
